@@ -7,9 +7,15 @@ import { prefs } from './storage.js';
 import { el, icons } from './ui.js';
 import { t, applyI18n } from './i18n.js';
 import { ensureSeed, counts } from './notes.js';
+import { mountBell } from './notifications.js';
 
 const LINKS = [
   { id: 'notes', href: 'index.html', icon: 'sticky-note', key: 'nav.notes', count: 'total' },
+  { id: 'dashboard', href: 'dashboard.html', icon: 'layout-dashboard', key: 'nav.dashboard' },
+  { id: 'planner', href: 'planner.html', icon: 'clipboard-list', key: 'nav.planner' },
+  { id: 'kanban', href: 'kanban.html', icon: 'square-kanban', key: 'nav.kanban' },
+  { id: 'calendar', href: 'calendar.html', icon: 'calendar-days', key: 'nav.calendar' },
+  { id: 'assistant', href: 'assistant.html', icon: 'sparkles', key: 'nav.assistant' },
   { id: 'archive', href: 'archive.html', icon: 'archive', key: 'nav.archive', count: 'archived' },
   { id: 'trash', href: 'trash.html', icon: 'trash-2', key: 'nav.trash', count: 'trashed' },
   { id: 'profile', href: 'profile.html', icon: 'user-round', key: 'nav.profile' },
@@ -65,6 +71,33 @@ function brand() {
   ]);
 }
 
+/** Live header clock — updates every second without reloading. */
+function buildClock() {
+  const time = el('span', {
+    id: 'nf-clock-time',
+    class: 'text-xs font-semibold tabular-nums sm:text-sm',
+  });
+  const date = el('span', {
+    id: 'nf-clock-date',
+    class: 'hidden text-[.62rem] font-medium uppercase tracking-wide text-[var(--nf-ink-soft)] sm:block',
+  });
+  const box = el('div', {
+    id: 'nf-clock',
+    class: 'mr-1 flex flex-col items-end leading-tight',
+    'aria-label': 'Current date and time',
+  }, [date, time]);
+
+  const paint = () => {
+    const now = new Date();
+    time.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    date.textContent = now.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  paint();
+  setInterval(paint, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); });
+  return box;
+}
+
 function buildNav() {
   const host = document.getElementById('nf-nav');
   if (!host) return;
@@ -84,14 +117,18 @@ function buildNav() {
     setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
   });
 
+  const bellHost = el('div');
+  const actions = el('div', { class: 'flex items-center gap-2' }, [buildClock(), bellHost, themeBtn]);
+
   const header = el('header', { class: 'nf-glass sticky top-0 z-40 border-b border-[var(--nf-line)]' },
     el('div', { class: 'mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6' }, [
       el('div', { class: 'flex items-center gap-1' }, [menuBtn, brand()]),
-      themeBtn,
+      actions,
     ]));
 
   host.replaceChildren(header);
   menuBtn.addEventListener('click', () => toggleDrawer());
+  mountBell(bellHost);
 }
 
 /* ------------------------------------------------------------------ */

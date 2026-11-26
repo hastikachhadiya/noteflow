@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kanban · NoteFlow</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem('noteflow:theme') || 'null');
+        var dark = saved === 'dark' || (saved !== 'light' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (e) { /* default to dark */ }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" defer></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="min-h-screen text-[var(--nf-ink)] antialiased">
+  <div id="nf-nav"></div>
+  <div id="nf-backdrop" class="fixed inset-0 z-40 hidden bg-black/50 lg:hidden"></div>
+
+  <div class="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 sm:px-6">
+    <div id="nf-sidebar"></div>
+
+    <main id="nf-main" class="min-w-0 flex-1">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight">Kanban board</h1>
+          <p class="text-sm text-[var(--nf-ink-soft)]">Drag notes between columns to update their status.</p>
+        </div>
+        <a href="note-editor.html" class="nf-btn nf-btn-primary">
+          <i data-lucide="plus" class="h-4 w-4"></i>
+          <span>New note</span>
+        </a>
+      </header>
+
+      <section id="nf-board" class="grid gap-4 md:grid-cols-3" aria-label="Kanban board"></section>
+    </main>
+  </div>
+
+  <footer id="nf-footer"></footer>
+  <div id="nf-modal-root"></div>
+
+  <script type="module">
+    import { initLayout } from './js/layout.js';
+    import { activeNotes, setStatus, subscribe, STATUSES, stripMarkdown, isOverdue } from './js/notes.js';
+    import { el, icons, toast, formatDate } from './js/ui.js';
+
+    initLayout('kanban');
+
+    const board = document.getElementById('nf-board');
+
+    function card(note) {
+      const node = el('article', {
+        class: 'nf-card cursor-pointer p-3 transition-shadow hover:shadow-md',
+        draggable: 'true',
+        dataset: { id: note.id },
+      });
+      node.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', note.id);
+        e.dataTransfer.effectAllowed = 'move';
+        node.classList.add('nf-drag');
+      });
+      node.addEventListener('dragend', () => node.classList.remove('nf-drag'));
+      node.addEventListener('click', (e) => {
+        if (e.target.closest('select, a, button')) return;
+        location.href = `note.html?id=${encodeURIComponent(note.id)}`;
+      });
+
+      node.append(el('h3', { class: 'line-clamp-2 text-sm font-semibold', text: note.title || 'Untitled note' }));
+      const snippet = stripMarkdown(note.content).slice(0, 120);
+      if (snippet) node.append(el('p', { class: 'mt-1 line-clamp-2 text-xs text-[var(--nf-ink-soft)]', text: snippet }));
+
+      const chips = el('div', { class: 'mt-2 flex flex-wrap items-center gap-1' });
+      if (note.category) chips.append(el('span', { class: 'nf-chip', text: note.category }));
+      if (note.dueDate) {
+        chips.append(el('span', {
+          class: 'nf-chip',
+          style: isOverdue(note.dueDate) && note.status !== 'done' ? 'color:var(--nf-danger);border-color:var(--nf-danger)' : '',
+          text: formatDate(note.dueDate),
+        }));
+      }
+      if ((note.attachments || []).length) chips.append(el('span', { class: 'nf-chip', text: `📎 ${note.attachments.length}` }));
+      node.append(chips);
+
+      const select = el('select', { class: 'nf-input mt-2 text-xs', 'aria-label': 'Change status' });
+      for (const s of STATUSES) select.append(el('option', { value: s.id, text: s.label }));
+      select.value = note.status || 'todo';
+      select.addEventListener('change', () => {
+        setStatus(note.id, select.value);
+        toast('Status updated');
+        render();
+      });
+      node.append(select);
+      return node;
+    }
+
+    function render() {
+      const notes = activeNotes();
+      board.replaceChildren();
+      for (const status of STATUSES) {
+        const items = notes
+          .filter((n) => (n.status || 'todo') === status.id)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+        const list = el('div', { class: 'nf-col flex min-h-[6rem] flex-col gap-2', dataset: { status: status.id } });
+        items.forEach((n) => list.append(card(n)));
+        if (!items.length) list.append(el('p', { class: 'px-2 py-6 text-center text-xs text-[var(--nf-ink-soft)]', text: 'Drop notes here' }));
+
+        const col = el('section', { class: 'nf-card flex flex-col gap-3 p-2.5' }, [
+          el('header', { class: 'flex items-center justify-between px-1' }, [
+            el('h2', { class: 'text-sm font-semibold', text: status.label }),
+            el('span', { class: 'nf-chip', text: String(items.length) }),
+          ]),
+          list,
+        ]);
+
+        list.addEventListener('dragover', (e) => { e.preventDefault(); list.classList.add('nf-drop'); });
+        list.addEventListener('dragleave', () => list.classList.remove('nf-drop'));
+        list.addEventListener('drop', (e) => {
+          e.preventDefault();
+          list.classList.remove('nf-drop');
+          const id = e.dataTransfer.getData('text/plain');
+          if (!id) return;
+          setStatus(id, status.id);
+          toast('Status updated');
+          render();
+        });
+
+        board.append(col);
+      }
+      icons();
+    }
+
+    render();
+    subscribe(render);
+  </script>
+</body>
+</html>

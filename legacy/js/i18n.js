@@ -10,6 +10,11 @@ const dictionaries = {
   en: {
     /* Nav / sidebar */
     'nav.notes': 'Notes',
+    'nav.dashboard': 'Dashboard',
+    'nav.planner': 'Daily Planner',
+    'nav.kanban': 'Kanban',
+    'nav.calendar': 'Calendar',
+    'nav.assistant': 'AI Assistant',
     'nav.archive': 'Archive',
     'nav.trash': 'Trash',
     'nav.profile': 'Profile',
@@ -40,6 +45,10 @@ const dictionaries = {
     /* Notes */
     'note.untitled': 'Untitled note',
     'note.due': 'Due',
+
+    /* Note view */
+    'view.title': 'Note',
+    'view.updated': 'Last updated',
 
     /* Actions */
     'action.pin': 'Pin note',

@@ -222,10 +222,11 @@ export function buildNoteCard(note, actions = {}) {
     }));
   }
 
-  // Header row: explicit "Edit note" button at the top-left + title link
+  // Clicking the card opens the read-only view; the pencil opens the editor.
   const editorUrl = `note-editor.html?id=${encodeURIComponent(note.id)}`;
+  const viewUrl = `note.html?id=${encodeURIComponent(note.id)}`;
   const title = el('a', {
-    href: editorUrl,
+    href: viewUrl,
     class: 'min-w-0 flex-1 line-clamp-2 pr-6 text-base font-semibold hover:underline',
   }, document.createTextNode(note.title || t('note.untitled')));
   card.append(el('div', { class: 'flex items-start gap-1' }, [
@@ -271,6 +272,14 @@ export function buildNoteCard(note, actions = {}) {
     el('span', { class: 'text-xs text-[var(--nf-ink-soft)]', text: timeAgo(note.updatedAt) }),
     buttons,
   ]));
+
+  // Make the whole card open the note view (ignore clicks on links/buttons).
+  card.style.cursor = 'pointer';
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    location.href = viewUrl;
+  });
+
   return card;
 }
 

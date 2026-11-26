@@ -1,26 +1,50 @@
-import OpenAI from 'openai';
-
-export const client = new OpenAI({
-  apiKey: process.env.DEEPSEEK_API_KEY,
-  baseURL: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
-});
+/**
+ * DeepSeek (OpenAI-compatible) client using Node's built-in fetch.
+ * No SDK dependency, so a partial/stale node_modules cannot break AI calls.
+ */
 
 export const MODEL = process.env.AI_MODEL || 'deepseek-chat';
 
+function baseUrl() {
+  return (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/$/, '');
+}
+
 export async function chat(messages, { json = false, temperature = 0.4 } = {}) {
-  const res = await client.chat.completions.create({
-    model: MODEL,
-    messages,
-    temperature,
-    ...(json ? { response_format: { type: 'json_object' } } : {}),
-  });
-  return res.choices[0]?.message?.content ?? '';
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_API_KEY is not set');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const res = await fetch(`${baseUrl()}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        temperature,
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new Error(`DeepSeek ${res.status}: ${detail.slice(0, 300)}`);
+    }
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content ?? '';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function safeJson(text) {
   try { return JSON.parse(text); } catch {
-    const m = text.match(/\{[\s\S]*\}/);
-    if (m) try { return JSON.parse(m[0]); } catch {}
+    const m = String(text).match(/\{[\s\S]*\}/);
+    if (m) { try { return JSON.parse(m[0]); } catch { /* ignore */ } }
     return null;
   }
 }

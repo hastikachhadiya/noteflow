@@ -159,6 +159,46 @@
         </p>
       </section>
 
+      <!-- AI Assistant -->
+      <section class="nf-card p-5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="flex items-center gap-2 text-base font-semibold">
+            <i data-lucide="sparkles" class="h-4 w-4 text-[var(--nf-brand)]"></i>
+            AI Assistant
+          </h2>
+          <span id="nf-ai-status" class="nf-chip">Offline</span>
+        </div>
+        <p class="mt-1 text-xs text-[var(--nf-ink-soft)]">
+          Recommended: run the bundled server with <code>DEEPSEEK_API_KEY</code> and set the backend URL below.
+          A direct API key is optional and stored only in this browser.
+        </p>
+        <div class="mt-3 grid gap-3">
+          <div>
+            <label for="nf-ai-backend" class="mb-1 block text-sm font-medium">Backend URL</label>
+            <input id="nf-ai-backend" type="url" class="nf-input" placeholder="http://localhost:5000" autocomplete="off">
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label for="nf-ai-key" class="mb-1 block text-sm font-medium">API key (direct mode)</label>
+              <input id="nf-ai-key" type="password" class="nf-input" placeholder="sk-…" autocomplete="off">
+            </div>
+            <div>
+              <label for="nf-ai-model" class="mb-1 block text-sm font-medium">Model</label>
+              <input id="nf-ai-model" type="text" class="nf-input" placeholder="deepseek-chat" autocomplete="off">
+            </div>
+          </div>
+          <div>
+            <label for="nf-ai-provider" class="mb-1 block text-sm font-medium">Provider base URL (direct mode)</label>
+            <input id="nf-ai-provider" type="url" class="nf-input" placeholder="https://api.deepseek.com" autocomplete="off">
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button id="nf-ai-save" type="button" class="nf-btn nf-btn-primary">Save AI settings</button>
+          <button id="nf-ai-test" type="button" class="nf-btn nf-btn-ghost">Test connection</button>
+        </div>
+        <p id="nf-ai-test-result" class="mt-2 text-xs text-[var(--nf-ink-soft)]"></p>
+      </section>
+
       <!-- About -->
       <section class="nf-card p-5">
         <h2 class="text-base font-semibold" data-i18n="settings.about">About</h2>
@@ -196,6 +236,7 @@
     import { prefs, clearAll } from './js/storage.js';
     import { t, applyI18n, getLang, setLang, LANGUAGES } from './js/i18n.js';
     import { el, icons, toast, confirmDialog } from './js/ui.js';
+    import { aiConfig, saveAiConfig, testAiConnection, resolveAiStatus } from './js/ai.js';
 
     initLayout('settings');
 
@@ -228,6 +269,44 @@
       prefs.setMotion(motionBox.checked ? 'reduced' : 'system');
       applyMotionPref();
       toast(t('toast.settingsSaved'));
+    });
+
+    /* ---------------- AI assistant ---------------- */
+    const aiBackend = document.getElementById('nf-ai-backend');
+    const aiKey = document.getElementById('nf-ai-key');
+    const aiModel = document.getElementById('nf-ai-model');
+    const aiProvider = document.getElementById('nf-ai-provider');
+    const aiStatus = document.getElementById('nf-ai-status');
+    const aiResult = document.getElementById('nf-ai-test-result');
+
+    const aiCfg = aiConfig();
+    aiBackend.value = aiCfg.backend;
+    aiKey.value = aiCfg.key;
+    aiModel.value = aiCfg.model;
+    aiProvider.value = aiCfg.providerBase;
+
+    function paintAiStatus(mode) {
+      const labels = { server: 'Live · server', direct: 'Live · direct', local: 'Offline' };
+      aiStatus.textContent = labels[mode] || 'Offline';
+      aiStatus.style.color = mode === 'local' ? '' : 'var(--nf-brand)';
+    }
+    resolveAiStatus().then(paintAiStatus);
+
+    document.getElementById('nf-ai-save').addEventListener('click', () => {
+      saveAiConfig({ backend: aiBackend.value, key: aiKey.value, model: aiModel.value, providerBase: aiProvider.value });
+      toast('AI settings saved');
+      resolveAiStatus().then(paintAiStatus);
+    });
+
+    document.getElementById('nf-ai-test').addEventListener('click', async () => {
+      saveAiConfig({ backend: aiBackend.value, key: aiKey.value, model: aiModel.value, providerBase: aiProvider.value });
+      aiResult.textContent = 'Testing…';
+      aiResult.style.color = 'var(--nf-ink-soft)';
+      const result = await testAiConnection();
+      aiStatus.textContent = result.ok ? (result.mode === 'direct' ? 'Live · direct' : 'Live · server') : 'Not connected';
+      aiStatus.style.color = result.ok ? 'var(--nf-brand)' : 'var(--nf-danger)';
+      aiResult.textContent = `${result.ok ? '✅' : '⚠️'} ${result.detail}`;
+      aiResult.style.color = result.ok ? 'var(--nf-brand)' : 'var(--nf-danger)';
     });
 
     /* ---------------- reset ---------------- */

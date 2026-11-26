@@ -50,7 +50,7 @@ A local-first, multi-page **note tracking app** built with plain HTML, **Tailwin
 All forms validate **on blur, on input after the first error, and on submit**:
 
 - Title: required, 3–100 chars (trimmed).
-- Content: required, max 5000 chars with a live counter.
+- Content: required, unlimited length, with a live character counter.
 - Tags: max 5, each 2–20 chars, no duplicates.
 - Category: must be one of the allowed values.
 - Due date: cannot be in the past.
@@ -75,6 +75,39 @@ JSON parsing is wrapped in try/catch everywhere, so corrupted storage degrades g
 - All user content is rendered with `textContent` — never raw `innerHTML`.
 - The markdown renderer HTML-escapes the entire source before applying formatting; links are restricted to `http(s)`.
 - Imported JSON is validated and normalized field by field before touching storage.
+
+## Productivity suite
+
+- **Live header clock** — current date + time, ticking every second on every page.
+- **Reminders & notifications** — set a reminder on any note; the bell shows upcoming/due reminders and fires browser notifications (with in-app toasts as a fallback).
+- **Daily Planner** (`planner.html`) — per-day schedule with time blocks, done tracking, due-note list and carry-over of unfinished tasks.
+- **Kanban board** (`kanban.html`) — To do / In progress / Done columns with drag-and-drop (or a status dropdown).
+- **Calendar** (`calendar.html`) — compact Indian calendar (Mon–Sun, DD/MM/YYYY, IST clock) with festivals, due dates and reminders.
+- **Note Version History** — every meaningful edit snapshots the previous version (last 25); restore from the editor or note view.
+- **Backup & Restore** — download/restore everything (notes, versions, planner and settings) from the Profile page.
+- **Focus Mode** — distraction-free writing in the note editor with a session timer.
+- **Dashboard** (`dashboard.html`) — live stats, completion donut, category/activity charts, word count.
+- **File attachments** — attach files in the editor (stored in IndexedDB); download from the note view.
+- **AI Assistant** (`assistant.html`) — chat grounded in your saved notes, note creation from a prompt, summarization, text shortening, grammar correction, key-point extraction, action-item generation, analysis and translation. Also available inside the note editor. Commands: `/note`, `/summarize`, `/shorten`, `/grammar`, `/keypoints`, `/tasks`, `/translate`, `/analyze`.
+
+## Real AI setup (optional but recommended)
+
+The assistant has three modes, tried in order:
+
+1. **Server (recommended)** — the bundled Express backend holds the API key.
+2. **Direct** — an OpenAI-compatible key stored in this browser only.
+3. **Offline** — a built-in heuristic engine, so the app always works.
+
+To enable real AI:
+
+```bash
+cd server
+cp .env.example .env       # set DEEPSEEK_API_KEY (and MONGODB_URI, or ALLOW_NO_DB=true)
+npm install
+npm run dev                # http://localhost:5000
+```
+
+Then open **Settings → AI Assistant**, set **Backend URL** to `http://localhost:5000`, and press **Test connection**. The assistant chip turns to **Live AI** and all features use DeepSeek. Without it, everything still works in offline mode.
 
 ## What's next
 

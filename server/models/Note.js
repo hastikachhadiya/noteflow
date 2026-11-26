@@ -4,7 +4,7 @@ const schema = new mongoose.Schema(
   {
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true, minlength: 3, maxlength: 100 },
-    content: { type: String, required: true, maxlength: 5000 },
+    content: { type: String, required: true },
     category: { type: String, enum: ['Personal', 'Work', 'Ideas', 'Shopping'], default: 'Personal' },
     tags: { type: [String], default: [] },
     colour: { type: String, enum: ['emerald', 'sky', 'amber', 'rose', 'violet', 'slate'], default: 'emerald' },

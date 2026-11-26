@@ -155,9 +155,14 @@ export function attachValidation({ fields, form = null, onValidityChange = null,
   };
 }
 
-/** Live character counter: "123 / 5000", turning red past 90%. */
+/** Live character counter. With `max`, shows "123 / 5000" (red past 90%); without, just the count. */
 export function updateCounter(input, counter, max) {
   const len = input.value.length;
+  if (max == null) {
+    counter.textContent = `${len} ${len === 1 ? 'character' : 'characters'}`;
+    counter.style.color = '';
+    return;
+  }
   counter.textContent = `${len} / ${max}`;
   counter.style.color = len > max * 0.9 ? 'var(--nf-danger)' : '';
 }

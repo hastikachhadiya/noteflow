@@ -8,7 +8,7 @@ router.use(requireAuth);
 
 const noteSchema = z.object({
   title: z.string().trim().min(3).max(100),
-  content: z.string().min(1).max(5000),
+  content: z.string().min(1),
   category: z.enum(['Personal', 'Work', 'Ideas', 'Shopping']).optional(),
   tags: z.array(z.string().trim().min(2).max(20)).max(5).optional(),
   colour: z.enum(['emerald', 'sky', 'amber', 'rose', 'violet', 'slate']).optional(),
@@ -83,7 +83,7 @@ router.post('/import', async (req, res) => {
     if (typeof raw.title !== 'string' || typeof raw.content !== 'string') return null;
     return {
       title: raw.title.slice(0, 100),
-      content: raw.content.slice(0, 5000),
+      content: raw.content,
       category: allowed.includes(raw.category) ? raw.category : 'Personal',
       colour: colours.includes(raw.colour) ? raw.colour : 'emerald',
       tags: Array.isArray(raw.tags) ? raw.tags.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 20)).slice(0, 5) : [],

@@ -3,10 +3,18 @@
  * demo seed data. All persistence goes through storage.js.
  */
 import { read, write } from './storage.js';
+import { recordVersion, clearVersions, clearAllVersions } from './versions.js';
 
 const KEY = 'notes';
 
 export const CATEGORIES = ['Personal', 'Work', 'Ideas', 'Shopping'];
+
+export const STATUSES = [
+  { id: 'todo', label: 'To do' },
+  { id: 'doing', label: 'In progress' },
+  { id: 'done', label: 'Done' },
+];
+export const STATUS_IDS = STATUSES.map((s) => s.id);
 
 export const COLOURS = [
   { id: 'emerald', hex: '#10b981' },
@@ -74,16 +82,22 @@ function baseNote() {
     archived: false,
     trashed: false,
     dueDate: null,
+    status: 'todo',
+    reminderAt: null,
+    attachments: [],
     createdAt: now,
     updatedAt: now,
   };
 }
+
+const VERSION_FIELDS = ['title', 'content', 'category', 'tags', 'colour', 'dueDate'];
 
 export function createNote(data = {}) {
   const note = { ...baseNote(), ...data };
   const list = getNotes();
   list.unshift(note);
   saveNotes(list);
+  recordVersion(note);
   return note;
 }
 
@@ -91,7 +105,10 @@ export function updateNote(id, patch = {}) {
   const list = getNotes();
   const i = list.findIndex((n) => n.id === id);
   if (i < 0) return null;
-  list[i] = { ...list[i], ...patch, updatedAt: Date.now() };
+  const current = list[i];
+  // Snapshot the previous content before a meaningful edit.
+  if (VERSION_FIELDS.some((k) => k in patch)) recordVersion(current);
+  list[i] = { ...current, ...patch, updatedAt: Date.now() };
   saveNotes(list);
   return list[i];
 }
@@ -104,9 +121,30 @@ export const archiveNote = (id) => updateNote(id, { archived: true, pinned: fals
 export const unarchiveNote = (id) => updateNote(id, { archived: false });
 export const trashNote = (id) => updateNote(id, { trashed: true, pinned: false });
 export const restoreNote = (id) => updateNote(id, { trashed: false });
-export const purgeNote = (id) => saveNotes(getNotes().filter((n) => n.id !== id));
-export const emptyTrash = () => saveNotes(getNotes().filter((n) => !n.trashed));
-export const clearAllNotes = () => saveNotes([]);
+export const purgeNote = (id) => {
+  clearVersions(id);
+  return saveNotes(getNotes().filter((n) => n.id !== id));
+};
+export const emptyTrash = () => {
+  const notes = getNotes();
+  notes.filter((n) => n.trashed).forEach((n) => clearVersions(n.id));
+  return saveNotes(notes.filter((n) => !n.trashed));
+};
+export const clearAllNotes = () => {
+  clearAllVersions();
+  return saveNotes([]);
+};
+
+/** Kanban status update ('todo' | 'doing' | 'done'). */
+export function setStatus(id, status) {
+  if (!STATUS_IDS.includes(status)) return null;
+  return updateNote(id, { status });
+}
+
+/** Active (not archived / not trashed) notes. */
+export function activeNotes() {
+  return getNotes().filter((n) => !n.trashed && !n.archived);
+}
 
 export function counts() {
   const notes = getNotes();
@@ -196,7 +234,7 @@ function coerceNote(raw) {
   const note = {
     ...base,
     title: raw.title.slice(0, 100),
-    content: raw.content.slice(0, 5000),
+    content: raw.content,
     category: CATEGORIES.includes(raw.category) ? raw.category : base.category,
     colour: COLOURS.some((c) => c.id === raw.colour) ? raw.colour : base.colour,
     tags: Array.isArray(raw.tags)
@@ -206,6 +244,14 @@ function coerceNote(raw) {
     archived: Boolean(raw.archived),
     trashed: Boolean(raw.trashed),
     dueDate: typeof raw.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate) ? raw.dueDate : null,
+    status: STATUS_IDS.includes(raw.status) ? raw.status : 'todo',
+    reminderAt: typeof raw.reminderAt === 'string' && raw.reminderAt ? raw.reminderAt : null,
+    attachments: Array.isArray(raw.attachments)
+      ? raw.attachments
+        .filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string')
+        .map((a) => ({ id: a.id, name: String(a.name).slice(0, 200), type: typeof a.type === 'string' ? a.type : '', size: Number(a.size) || 0 }))
+        .slice(0, 20)
+      : [],
     createdAt: num(raw.createdAt),
     updatedAt: num(raw.updatedAt),
   };

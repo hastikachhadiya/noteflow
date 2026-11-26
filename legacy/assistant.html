@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Assistant · NoteFlow</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem('noteflow:theme') || 'null');
+        var dark = saved === 'dark' || (saved !== 'light' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (e) { /* default to dark */ }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" defer></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="min-h-screen text-[var(--nf-ink)] antialiased">
+  <div id="nf-nav"></div>
+  <div id="nf-backdrop" class="fixed inset-0 z-40 hidden bg-black/50 lg:hidden"></div>
+
+  <div class="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 sm:px-6">
+    <div id="nf-sidebar"></div>
+
+    <main id="nf-main" class="flex min-w-0 flex-1 flex-col">
+      <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <i data-lucide="sparkles" class="h-6 w-6 text-[var(--nf-brand)]"></i>
+            AI Assistant
+          </h1>
+          <p class="text-sm text-[var(--nf-ink-soft)]">Chat with your notes, create notes, summarise, extract tasks and translate.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="nf-ai-context" class="nf-chip">0 notes</span>
+          <span id="nf-ai-mode" class="nf-chip">Connecting…</span>
+          <button id="nf-clear-chat" type="button" class="nf-icon-btn" aria-label="Clear chat" title="Clear chat">
+            <i data-lucide="eraser" class="h-5 w-5"></i>
+          </button>
+          <a href="settings.html" class="nf-icon-btn" aria-label="AI settings" title="AI settings">
+            <i data-lucide="settings" class="h-5 w-5"></i>
+          </a>
+        </div>
+      </header>
+
+      <div id="nf-ai-banner" class="nf-card mb-3 hidden items-center justify-between gap-2 p-3 text-sm">
+        <span>Offline mode — connect an AI provider for full intelligence.</span>
+        <a href="settings.html" class="nf-btn nf-btn-primary shrink-0">Connect AI</a>
+      </div>
+
+      <section id="nf-chat" class="nf-card flex min-h-64 flex-1 flex-col gap-3 overflow-y-auto p-4" style="max-height:58vh" aria-live="polite"></section>
+
+      <div id="nf-suggestions" class="mt-3 flex flex-wrap gap-2"></div>
+
+      <div class="mt-3 flex flex-wrap gap-1.5">
+        <button type="button" id="tool-note" class="nf-btn nf-btn-ghost text-xs">＋ New note</button>
+        <button type="button" id="tool-summary" class="nf-btn nf-btn-ghost text-xs">Summarize</button>
+        <button type="button" id="tool-keypoints" class="nf-btn nf-btn-ghost text-xs">Key points</button>
+        <button type="button" id="tool-shorten" class="nf-btn nf-btn-ghost text-xs">Shorten</button>
+        <button type="button" id="tool-grammar" class="nf-btn nf-btn-ghost text-xs">Fix grammar</button>
+        <button type="button" id="tool-tasks" class="nf-btn nf-btn-ghost text-xs">Action items</button>
+        <button type="button" id="tool-translate" class="nf-btn nf-btn-ghost text-xs">Translate</button>
+        <button type="button" id="tool-analyze" class="nf-btn nf-btn-ghost text-xs">Analyze</button>
+      </div>
+
+      <form id="nf-chat-form" class="mt-3 flex gap-2">
+        <input id="nf-chat-input" type="text" class="nf-input"
+               placeholder="Ask anything, or type /note, /summarize, /tasks, /translate, /analyze" autocomplete="off">
+        <button type="submit" class="nf-btn nf-btn-primary shrink-0">
+          <i data-lucide="send" class="h-4 w-4"></i>
+          <span>Send</span>
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <footer id="nf-footer"></footer>
+  <div id="nf-modal-root"></div>
+
+  <script type="module">
+    import { initLayout } from './js/layout.js';
+    import { activeNotes, createNote, getNotes } from './js/notes.js';
+    import { chat, summarize, shorten, fixGrammar, keyPoints, actionItems, analyze, translate, generateNote, resolveAiStatus } from './js/ai.js';
+    import { el, icons, toast, renderMarkdown } from './js/ui.js';
+
+    initLayout('assistant');
+
+    const log = document.getElementById('nf-chat');
+    const input = document.getElementById('nf-chat-input');
+    const modeChip = document.getElementById('nf-ai-mode');
+    const banner = document.getElementById('nf-ai-banner');
+    const contextChip = document.getElementById('nf-ai-context');
+    const messages = [];
+    let mode = 'local';
+
+    const refreshContext = () => { contextChip.textContent = `${activeNotes().length} notes`; };
+    refreshContext();
+
+    resolveAiStatus().then((m) => {
+      mode = m;
+      const labels = { server: 'Live AI · server', direct: 'Live AI · direct', local: 'Offline' };
+      modeChip.textContent = labels[m] || 'Offline';
+      modeChip.style.color = m === 'local' ? '' : 'var(--nf-brand)';
+      banner.classList.toggle('hidden', m !== 'local');
+      banner.classList.toggle('flex', m === 'local');
+    });
+
+    /* ---------------- rendering ---------------- */
+    function bubble(role, content) {
+      const mine = role === 'user';
+      const wrap = el('div', { class: `flex ${mine ? 'justify-end' : 'justify-start'}` });
+      const box = el('div', {
+        class: `max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${mine ? '' : 'border border-[var(--nf-line)]'}`,
+        style: mine ? 'background:var(--nf-brand);color:#052e22' : 'background:var(--nf-input);color:var(--nf-ink)',
+      });
+      if (mine) box.textContent = content;
+      else { box.classList.add('md-body'); box.innerHTML = renderMarkdown(content); }
+      wrap.append(box);
+      log.append(wrap);
+      log.scrollTop = log.scrollHeight;
+      return box;
+    }
+
+    function systemNote(text) {
+      const box = bubble('assistant', text);
+      box.style.fontSize = '.8rem';
+      box.style.opacity = '.85';
+      return box;
+    }
+
+    function typing() {
+      const box = bubble('assistant', '');
+      box.innerHTML = '<span class="nf-typing" role="status" aria-label="Thinking"><span></span><span></span><span></span></span>';
+      return box;
+    }
+
+    function allNotesText(notes) {
+      return notes.map((n) => `${n.title}\n${n.content}`).join('\n\n').slice(0, 24_000);
+    }
+
+    function notePreview(note) {
+      const container = el('div', { class: 'flex flex-col gap-2' });
+      container.append(el('h3', { class: 'text-base font-semibold', text: note.title }));
+
+      const chips = el('div', { class: 'flex flex-wrap gap-1.5' });
+      chips.append(el('span', { class: 'nf-chip', text: note.category }));
+      chips.append(el('span', { class: 'nf-chip', text: note.status === 'done' ? 'Done' : note.status === 'doing' ? 'In progress' : 'To do' }));
+      (note.tags || []).forEach((tg) => chips.append(el('span', { class: 'nf-chip', text: `#${tg}` })));
+      if (note.dueDate) chips.append(el('span', { class: 'nf-chip', text: `Due ${note.dueDate}` }));
+      container.append(chips);
+
+      container.append(el('div', { class: 'md-body', html: renderMarkdown(note.content) }));
+
+      const actions = el('div', { class: 'flex flex-wrap gap-2 pt-1' });
+      const save = el('button', { type: 'button', class: 'nf-btn nf-btn-primary text-xs' }, [
+        el('span', { html: '<i data-lucide="check" class="h-3.5 w-3.5"></i>' }),
+        el('span', { text: 'Save note' }),
+      ]);
+      const saveEdit = el('button', { type: 'button', class: 'nf-btn nf-btn-ghost text-xs', text: 'Save & edit' });
+
+      const persist = () => createNote({
+        title: note.title, content: note.content, category: note.category,
+        tags: note.tags, status: note.status, dueDate: note.dueDate,
+      });
+
+      save.addEventListener('click', () => {
+        const created = persist();
+        toast('Note created');
+        actions.replaceChildren(el('a', {
+          href: `note.html?id=${encodeURIComponent(created.id)}`,
+          class: 'nf-btn nf-btn-primary text-xs',
+          text: 'Open note',
+        }, []));
+      });
+      saveEdit.addEventListener('click', () => {
+        const created = persist();
+        location.href = `note-editor.html?id=${encodeURIComponent(created.id)}`;
+      });
+
+      actions.append(save, saveEdit);
+      container.append(actions);
+      return container;
+    }
+
+    async function createFlow(prompt) {
+      const pending = typing();
+      try {
+        const note = await generateNote(prompt);
+        pending.replaceChildren(notePreview(note));
+      } catch {
+        pending.textContent = 'Could not draft the note. Please try again.';
+      }
+      icons();
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function chatFlow(userText) {
+      messages.push({ role: 'user', content: userText });
+      const pending = typing();
+      try {
+        const reply = await chat(messages, activeNotes());
+        messages.push({ role: 'assistant', content: reply });
+        pending.innerHTML = renderMarkdown(reply);
+      } catch {
+        pending.textContent = 'Something went wrong. Please try again.';
+      }
+      icons();
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function parseCommand(text) {
+      const m = text.match(/^\/(\w+)\s*([\s\S]*)$/);
+      if (!m) return null;
+      return { name: m[1].toLowerCase(), rest: m[2].trim() };
+    }
+
+    async function runCommand(cmd) {
+      const notes = activeNotes();
+      if (cmd.name === 'note' || cmd.name === 'create') {
+        if (!cmd.rest) return systemNote('Usage: /note <description of the note to create>');
+        return createFlow(cmd.rest);
+      }
+      if (cmd.name === 'summarize' || cmd.name === 'summary') {
+        const pending = typing();
+        pending.innerHTML = renderMarkdown(await summarize(cmd.rest || allNotesText(notes)));
+        icons();
+        return;
+      }
+      if (cmd.name === 'shorten') {
+        const pending = typing();
+        pending.textContent = await shorten(cmd.rest || allNotesText(notes));
+        icons();
+        return;
+      }
+      if (cmd.name === 'grammar' || cmd.name === 'fix') {
+        const pending = typing();
+        pending.textContent = await fixGrammar(cmd.rest || allNotesText(notes));
+        icons();
+        return;
+      }
+      if (cmd.name === 'keypoints' || cmd.name === 'points') {
+        const pending = typing();
+        const items = await keyPoints(cmd.rest || allNotesText(notes));
+        pending.innerHTML = renderMarkdown(items.length ? items.map((p) => `- ${p}`).join('\n') : 'No key points found.');
+        icons();
+        return;
+      }
+      if (cmd.name === 'tasks' || cmd.name === 'todo') {
+        const pending = typing();
+        const items = await actionItems(cmd.rest || allNotesText(notes));
+        pending.innerHTML = renderMarkdown(items.length ? items.map((i) => `- [ ] ${i}`).join('\n') : 'No action items found.');
+        icons();
+        return;
+      }
+      if (cmd.name === 'translate') {
+        const [lang, ...rest] = cmd.rest.split(/\s+/);
+        const text = rest.join(' ').trim();
+        if (!lang || !text) return systemNote('Usage: /translate <language> <text>');
+        const pending = typing();
+        pending.innerHTML = renderMarkdown(await translate(text, lang));
+        icons();
+        return;
+      }
+      if (cmd.name === 'analyze') {
+        const needle = cmd.rest.toLowerCase();
+        const target = notes.find((n) => (n.title || '').toLowerCase().includes(needle)) || notes[0];
+        if (!target) return systemNote('No note to analyze.');
+        const pending = typing();
+        pending.innerHTML = renderMarkdown(await analyze(target.content));
+        icons();
+        return;
+      }
+      systemNote('Unknown command. Try /note, /summarize, /tasks, /translate or /analyze.');
+    }
+
+    async function send(text) {
+      const q = String(text ?? input.value).trim();
+      if (!q) return;
+      input.value = '';
+      bubble('user', q);
+      refreshContext();
+
+      const cmd = parseCommand(q);
+      if (cmd) return runCommand(cmd);
+
+      if (/^key\s*points?\b/i.test(q)) {
+        return runCommand({ name: 'keypoints', rest: q.replace(/^key\s*points?(?:\s+(?:of|from))?\s*/i, '') });
+      }
+      if (/^(fix|correct)\b[^\n]*\bgrammar\b/i.test(q)) {
+        return runCommand({ name: 'grammar', rest: q.replace(/^(fix|correct)\s+(the\s+)?grammar(?:\s+(?:of|in))?\s*/i, '') });
+      }
+      if (/^shorten\b/i.test(q)) {
+        return runCommand({ name: 'shorten', rest: q.replace(/^shorten(?:\s+(?:it|this|the note))?\s*:?\s*/i, '') });
+      }
+
+      if (/^(new|create|make|add|write|draft)\b[^\n]*\bnote\b/i.test(q) || /^note:/i.test(q)) {
+        return createFlow(q.replace(/^note:/i, '').trim());
+      }
+      return chatFlow(q);
+    }
+
+    /* ---------------- tools ---------------- */
+    document.getElementById('tool-note').addEventListener('click', () => {
+      const desc = window.prompt('Describe the note to create:');
+      if (desc) { bubble('user', desc); createFlow(desc); }
+    });
+    document.getElementById('tool-summary').addEventListener('click', () => {
+      bubble('user', 'Summarize all my notes');
+      runCommand({ name: 'summarize', rest: '' });
+    });
+    document.getElementById('tool-keypoints').addEventListener('click', () => {
+      bubble('user', 'Key points from my notes');
+      runCommand({ name: 'keypoints', rest: '' });
+    });
+    document.getElementById('tool-shorten').addEventListener('click', () => {
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+      const fallback = activeNotes()[0]?.content?.slice(0, 2000) || '';
+      const text = window.prompt('Text to shorten:', lastUser || fallback);
+      if (!text) return;
+      bubble('user', `Shorten: ${text}`);
+      runCommand({ name: 'shorten', rest: text });
+    });
+    document.getElementById('tool-grammar').addEventListener('click', () => {
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+      const fallback = activeNotes()[0]?.content?.slice(0, 2000) || '';
+      const text = window.prompt('Text to fix:', lastUser || fallback);
+      if (!text) return;
+      bubble('user', `Fix grammar: ${text}`);
+      runCommand({ name: 'grammar', rest: text });
+    });
+    document.getElementById('tool-tasks').addEventListener('click', () => {
+      bubble('user', 'Action items from my notes');
+      runCommand({ name: 'tasks', rest: '' });
+    });
+    document.getElementById('tool-translate').addEventListener('click', () => {
+      const lang = window.prompt('Translate into which language?', 'Spanish');
+      if (!lang) return;
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+      const text = window.prompt('Text to translate:', lastUser || 'Hello, welcome to NoteFlow!');
+      if (!text) return;
+      bubble('user', `Translate to ${lang}: ${text}`);
+      runCommand({ name: 'translate', rest: `${lang} ${text}` });
+    });
+    document.getElementById('tool-analyze').addEventListener('click', () => {
+      const title = window.prompt('Which note should I analyze? (title keyword)', '');
+      if (title === null) return;
+      bubble('user', title ? `Analyze “${title}”` : 'Analyze my latest note');
+      runCommand({ name: 'analyze', rest: title });
+    });
+
+    document.getElementById('nf-chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      send();
+    });
+
+    /* ---------------- suggestions & welcome ---------------- */
+    const prompts = [
+      'What are my open tasks?',
+      'Summarize my notes',
+      'Key points from my notes',
+      'Create a note about tomorrow\'s meeting',
+      'What is overdue?',
+      'Translate "good morning" into Spanish',
+    ];
+    document.getElementById('nf-suggestions').replaceChildren(
+      ...prompts.map((p) => {
+        const b = el('button', { type: 'button', class: 'nf-chip hover:opacity-80', text: p });
+        b.addEventListener('click', () => send(p));
+        return b;
+      }),
+    );
+
+    function welcome() {
+      bubble('assistant', `Hi! You have **${activeNotes().length} notes**. I can summarize, shorten, fix grammar, extract key points and action items, translate, create notes, and answer questions from your notes. Try **/note**, **/summarize**, **/shorten**, **/grammar**, **/keypoints**, **/tasks**, **/translate** or **/analyze** — or just ask in English, Hindi or Gujarati.`);
+      icons();
+    }
+
+    function clearChat() {
+      messages.length = 0;
+      log.replaceChildren();
+      welcome();
+      refreshContext();
+      input.focus();
+    }
+
+    document.getElementById('nf-clear-chat').addEventListener('click', clearChat);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+    });
+
+    welcome();
+    refreshContext();
+    input.focus();
+    icons();
+  </script>
+</body>
+</html>
