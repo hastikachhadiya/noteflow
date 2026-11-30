@@ -117,8 +117,16 @@ function buildNav() {
     setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
   });
 
+  const loginLink = el('a', {
+    href: 'login.html',
+    class: 'nf-btn nf-btn-ghost hidden px-3 py-1.5 text-xs sm:inline-flex',
+  }, [
+    el('span', { html: '<i data-lucide="log-in" class="h-4 w-4"></i>' }),
+    el('span', { text: t('nav.login') }),
+  ]);
+
   const bellHost = el('div');
-  const actions = el('div', { class: 'flex items-center gap-2' }, [buildClock(), bellHost, themeBtn]);
+  const actions = el('div', { class: 'flex items-center gap-2' }, [buildClock(), bellHost, loginLink, themeBtn]);
 
   const header = el('header', { class: 'nf-glass sticky top-0 z-40 border-b border-[var(--nf-line)]' },
     el('div', { class: 'mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6' }, [
@@ -156,10 +164,31 @@ function buildSidebar(active) {
     return a;
   });
 
+  const authLink = (href, icon, key) => {
+    const a = el('a', { href, class: 'nf-side-link' }, [
+      el('span', { html: `<i data-lucide="${icon}" class="h-4 w-4 shrink-0"></i>` }),
+      el('span', { text: t(key) }),
+    ]);
+    a.addEventListener('click', () => toggleDrawer(false));
+    return a;
+  };
+
+  const account = el('div', { class: 'mt-3 border-t border-[var(--nf-line)] pt-3' }, [
+    el('p', {
+      class: 'px-2 pb-1 text-[.62rem] font-semibold uppercase tracking-wider text-[var(--nf-ink-soft)]',
+      text: t('nav.account'),
+    }),
+    authLink('login.html', 'log-in', 'nav.login'),
+    authLink('signup.html', 'user-plus', 'nav.signup'),
+  ]);
+
   const aside = el('aside', {
     id: 'nf-sidebar-panel',
     class: 'nf-card nf-drawer fixed inset-y-0 left-0 z-50 w-64 overflow-y-auto rounded-none border-l-0 p-3 lg:sticky lg:top-20 lg:z-auto lg:w-60 lg:self-start lg:rounded-2xl lg:border',
-  }, el('nav', { class: 'flex flex-col gap-1', 'aria-label': 'Main' }, items));
+  }, [
+    el('nav', { class: 'flex flex-col gap-1', 'aria-label': 'Main' }, items),
+    account,
+  ]);
 
   host.replaceChildren(aside);
 }
