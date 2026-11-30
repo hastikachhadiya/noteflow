@@ -235,6 +235,138 @@ describe('notes', () => {
   });
 });
 
+describe('planner', () => {
+  let agent;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'planner@example.com' }));
+  });
+
+  test('creates, lists, updates and deletes a task', async () => {
+    const created = await agent.post('/api/planner').send({ date: '2026-12-05', title: 'Write tests', start: '09:00', end: '10:00' });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.title, 'Write tests');
+
+    const listed = await agent.get('/api/planner').query({ from: '2026-12-05', to: '2026-12-05' });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.length, 1);
+
+    const updated = await agent.patch(`/api/planner/${created.body._id}`).send({ done: true });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.done, true);
+
+    assert.equal((await agent.delete(`/api/planner/${created.body._id}`)).status, 200);
+    assert.equal((await agent.get('/api/planner').query({ from: '2026-12-05', to: '2026-12-05' })).body.length, 0);
+  });
+
+  test('rejects invalid dates and times', async () => {
+    assert.equal((await agent.post('/api/planner').send({ date: 'nope', title: 'x' })).status, 400);
+    assert.equal((await agent.post('/api/planner').send({ date: '2026-12-05', title: 'x', start: '99:99' })).status, 400);
+  });
+
+  test('keeps tasks isolated between users', async () => {
+    const created = await agent.post('/api/planner').send({ date: '2026-12-06', title: 'Private' });
+    const { agent: other } = await signup({ email: 'planner2@example.com' });
+    assert.equal((await other.patch(`/api/planner/${created.body._id}`).send({ done: true })).status, 404);
+    assert.equal((await other.delete(`/api/planner/${created.body._id}`)).status, 404);
+  });
+});
+
+describe('versions', () => {
+  let agent;
+  let noteId;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'versions@example.com' }));
+    const note = await agent.post('/api/notes').send({ title: 'Original title', content: 'original body' });
+    noteId = note.body._id;
+  });
+
+  test('snapshots the previous state on update and restores it', async () => {
+    assert.equal((await agent.patch(`/api/notes/${noteId}`).send({ title: 'Changed title' })).status, 200);
+
+    const versions = await agent.get(`/api/notes/${noteId}/versions`);
+    assert.equal(versions.status, 200);
+    assert.ok(versions.body.length >= 1);
+    assert.equal(versions.body[0].title, 'Original title');
+
+    const restored = await agent.post(`/api/notes/${noteId}/versions/${versions.body[0]._id}/restore`);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.body.title, 'Original title');
+  });
+
+  test('404s for another user’s note', async () => {
+    const { agent: other } = await signup({ email: 'versions2@example.com' });
+    assert.equal((await other.get(`/api/notes/${noteId}/versions`)).status, 404);
+  });
+});
+
+describe('settings', () => {
+  let agent;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'settings@example.com' }));
+  });
+
+  test('returns defaults and updates preferences', async () => {
+    const initial = await agent.get('/api/settings');
+    assert.equal(initial.status, 200);
+    assert.equal(initial.body.theme, 'dark');
+
+    const updated = await agent.put('/api/settings').send({ theme: 'light', motion: 'reduced' });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.theme, 'light');
+
+    const reread = await agent.get('/api/settings');
+    assert.equal(reread.body.motion, 'reduced');
+  });
+
+  test('rejects invalid values', async () => {
+    assert.equal((await agent.put('/api/settings').send({ theme: 'neon' })).status, 400);
+    assert.equal((await agent.put('/api/settings').send({})).status, 400);
+  });
+});
+
+describe('attachments', () => {
+  let agent;
+  let noteId;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'files@example.com' }));
+    const note = await agent.post('/api/notes').send({ title: 'With file', content: 'body' });
+    noteId = note.body._id;
+  });
+
+  test('uploads, lists, downloads and deletes a file', async () => {
+    const data = Buffer.from('hello attachment').toString('base64');
+    const created = await agent.post(`/api/notes/${noteId}/attachments`).send({ name: 'hello.txt', type: 'text/plain', size: 16, data });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, 'hello.txt');
+
+    const list = await agent.get(`/api/notes/${noteId}/attachments`);
+    assert.equal(list.body.length, 1);
+
+    const file = await agent.get(`/api/attachments/${created.body._id}`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    assert.equal(file.status, 200);
+    assert.match(file.headers['content-type'], /text\/plain/);
+    assert.equal(file.body.toString(), 'hello attachment');
+
+    assert.equal((await agent.delete(`/api/attachments/${created.body._id}`)).status, 200);
+    assert.equal((await agent.get(`/api/notes/${noteId}/attachments`)).body.length, 0);
+  });
+
+  test('rejects oversized uploads', async () => {
+    const res = await agent.post(`/api/notes/${noteId}/attachments`).send({ name: 'big.bin', size: 5_000_000, data: 'aGVsbG8=' });
+    assert.equal(res.status, 400);
+  });
+});
+
 describe('ai + assistant endpoints', () => {
   let agent;
 

@@ -31,8 +31,45 @@ Name: 2–50 letters/spaces. Login and signup are rate-limited (30 / 15 min / IP
 | GET | `/api/notes/export` | all notes (for backup) |
 | POST | `/api/notes/import` | `{ notes, mode: "merge" \| "replace" }` |
 
-Note shape: `{ _id, title, content, category, tags[], colour, pinned, archived, trashed, dueDate, createdAt, updatedAt }`.
+Note shape: `{ _id, title, content, category, tags[], colour, pinned, archived, trashed, status, dueDate, reminderAt, createdAt, updatedAt }`.
 Categories: `Personal | Work | Ideas | Shopping`. Colours: `emerald | sky | amber | rose | violet | slate`.
+Status: `todo | doing | done`.
+
+## Versions
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/notes/:id/versions` | newest first, max 25 |
+| POST | `/api/notes/:id/versions/:versionId/restore` | restores the snapshot |
+
+Every `PATCH /api/notes/:id` snapshots the previous state automatically.
+
+## Planner
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/planner?from=&to=` | defaults to today |
+| POST | `/api/planner` | `{ date, title, start?, end?, done?, note? }` |
+| PATCH | `/api/planner/:id` | partial update |
+| DELETE | `/api/planner/:id` | remove a task |
+
+`date` is `YYYY-MM-DD`, `start`/`end` are `HH:MM`.
+
+## Settings
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/settings` | creates defaults on first call |
+| PUT | `/api/settings` | `{ theme?, lang?, motion?, aiBackend?, aiModel? }` |
+
+## Attachments
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/notes/:id/attachments` | metadata only |
+| POST | `/api/notes/:id/attachments` | `{ name, type, size, data }`, base64, max 1 MB |
+| GET | `/api/attachments/:id` | binary download |
+| DELETE | `/api/attachments/:id` | remove |
 
 ## AI (auth required)
 

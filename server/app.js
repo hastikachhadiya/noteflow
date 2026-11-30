@@ -4,10 +4,16 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/auth.js';
 import notesRoutes from './routes/notes.js';
 import aiRoutes from './routes/ai.js';
 import assistantRoutes from './routes/assistant.js';
+import plannerRoutes from './routes/planner.js';
+import settingsRoutes from './routes/settings.js';
+import attachmentRoutes from './routes/attachments.js';
 
 /**
  * Builds the Express app without starting a listener, so it can be imported
@@ -52,8 +58,21 @@ export function createApp() {
   app.use('/api/notes', notesRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/assistant', assistantRoutes);
+  app.use('/api/planner', plannerRoutes);
+  app.use('/api/settings', settingsRoutes);
+  app.use('/api', attachmentRoutes);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, ai: Boolean(process.env.DEEPSEEK_API_KEY) }));
+
+  // In production the built React app is served by this same server.
+  const distDir = fileURLToPath(new URL('../dist', import.meta.url));
+  if (existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      return res.sendFile(join(distDir, 'index.html'));
+    });
+  }
 
   // Unknown routes must return JSON, not Express' HTML error page.
   app.use((req, res) => {

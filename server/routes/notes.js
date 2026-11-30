@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import Note from '../models/Note.js';
+import NoteVersion from '../models/NoteVersion.js';
+import Attachment from '../models/Attachment.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -142,7 +144,68 @@ router.patch('/:id', async (req, res) => {
   if (update.dueDate === null) update.dueDate = null;
   if (update.reminderAt) update.reminderAt = new Date(update.reminderAt);
   if (update.reminderAt === null) update.reminderAt = null;
+
+  const before = await Note.findOne({ _id: req.params.id, owner: req.user._id });
+  if (!before) return res.status(404).json({ error: 'Not found' });
+
   const note = await Note.findOneAndUpdate({ _id: req.params.id, owner: req.user._id }, update, { new: true, runValidators: true });
+  if (!note) return res.status(404).json({ error: 'Not found' });
+
+  // Snapshot only when the meaningful content changed (pin/archive toggles
+  // should not fill the history).
+  const contentChanged = ['title', 'content', 'category', 'colour', 'status']
+    .some((field) => update[field] !== undefined && String(update[field]) !== String(before[field] ?? ''))
+    || (update.tags !== undefined && JSON.stringify(update.tags) !== JSON.stringify(before.tags || []))
+    || (update.dueDate !== undefined && String(update.dueDate ?? '') !== String(before.dueDate ?? ''));
+
+  if (contentChanged) {
+    await NoteVersion.create({
+      owner: req.user._id,
+      note: before._id,
+      title: before.title,
+      content: before.content,
+      category: before.category,
+      tags: before.tags,
+      colour: before.colour,
+      status: before.status,
+      dueDate: before.dueDate,
+      snapshottedAt: new Date(),
+    });
+    const stale = await NoteVersion.find({ note: before._id, owner: req.user._id })
+      .sort({ snapshottedAt: -1 })
+      .skip(25)
+      .select('_id');
+    if (stale.length) await NoteVersion.deleteMany({ _id: { $in: stale.map((v) => v._id) } });
+  }
+
+  res.json(note);
+});
+
+// Version history
+router.get('/:id/versions', async (req, res) => {
+  const note = await Note.findOne({ _id: req.params.id, owner: req.user._id }).select('_id');
+  if (!note) return res.status(404).json({ error: 'Not found' });
+  const versions = await NoteVersion.find({ note: note._id, owner: req.user._id }).sort({ snapshottedAt: -1 });
+  res.json(versions);
+});
+
+// Restore a version
+router.post('/:id/versions/:versionId/restore', async (req, res) => {
+  const version = await NoteVersion.findOne({ _id: req.params.versionId, note: req.params.id, owner: req.user._id });
+  if (!version) return res.status(404).json({ error: 'Not found' });
+  const note = await Note.findOneAndUpdate(
+    { _id: req.params.id, owner: req.user._id },
+    {
+      title: version.title,
+      content: version.content,
+      category: version.category,
+      tags: version.tags,
+      colour: version.colour,
+      status: version.status,
+      dueDate: version.dueDate,
+    },
+    { new: true, runValidators: true },
+  );
   if (!note) return res.status(404).json({ error: 'Not found' });
   res.json(note);
 });
@@ -165,6 +228,10 @@ router.post('/:id/restore', async (req, res) => {
 router.delete('/:id/purge', async (req, res) => {
   const r = await Note.deleteOne({ _id: req.params.id, owner: req.user._id });
   if (!r.deletedCount) return res.status(404).json({ error: 'Not found' });
+  await Promise.all([
+    NoteVersion.deleteMany({ note: req.params.id, owner: req.user._id }),
+    Attachment.deleteMany({ note: req.params.id, owner: req.user._id }),
+  ]);
   res.json({ ok: true });
 });
 

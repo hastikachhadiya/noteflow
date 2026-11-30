@@ -1,73 +1,92 @@
 # NoteFlow
 
-A local-first note tracking app: a vanilla HTML/JS client (`legacy/`) and an
-Express + MongoDB API (`server/`). The API is the contract the upcoming React
-client will use.
+A notes workspace with a **React 19 + Vite** client and an **Express 5 + MongoDB** API.
 
 ## Quick start
 
 ```bash
-npm run install:all   # first time only
-npm run dev           # frontend + API together
+npm run install:all   # root + server dependencies
+npm run dev           # React client + API together
 ```
 
-- Frontend → http://localhost:3210
+- Client → http://localhost:5173 (Vite proxies `/api` to the server)
 - API → http://localhost:5000/api/health
 
-`npm run dev` starts both processes. The API reads `server/.env`; without a
-`MONGODB_URI` it can fall back to a throwaway in-memory MongoDB
-(`USE_MEMORY_DB=true`).
+The API reads `server/.env` (MongoDB Atlas). Without `MONGODB_URI` it can use a
+throwaway in-memory database (`USE_MEMORY_DB=true`).
 
 Demo account after seeding: `demo@noteflow.app` / `Demo!Pass123`.
 
 ## Database
 
-MongoDB Atlas is configured in `server/.env` (not committed). The schema is
-created explicitly — collections, JSON-Schema validation and indexes:
-
 ```bash
 cd server
-npm run db:init    # create/update collections + indexes (idempotent)
-npm run db:seed    # optional demo data (idempotent)
+npm run db:init    # create/update collections, validators and indexes
+npm run db:seed    # optional demo data
 ```
 
 | Collection | Purpose |
 | --- | --- |
-| `users` | accounts (bcrypt hash, unique email) |
+| `users` | accounts (bcrypt, unique email) |
 | `notes` | notes with status, tags, colour, due date, reminder, trash/archive |
-| `noteversions` | last-25 snapshots per note |
+| `noteversions` | last 25 snapshots per note |
 | `plannertasks` | daily planner items (`date` = YYYY-MM-DD) |
-| `attachments` | file metadata + binary, linked to a note |
-| `settings` | per-user preferences (theme, language, motion, AI config) |
-
-Indexes cover the hot paths: `owner + updatedAt`, `owner + trashed/archived`,
-`owner + pinned`, `owner + dueDate`, `owner + reminderAt`, plus a text index on
-`title/content/tags`.
+| `attachments` | file metadata + binary (max 1 MB) |
+| `settings` | per-user preferences |
 
 ## Tests
 
 ```bash
-npm test          # API (supertest + in-memory MongoDB) + static/i18n checks
+npm test
 ```
 
-The suite covers auth (signup/login/me/logout, validation, rate-limit wiring),
-notes CRUD, search, counts, trash/restore/purge, import/export, cross-user
-isolation, AI endpoint failure handling, dead asset links, missing translation
-keys and ES-module syntax.
+Covers auth, notes CRUD/search/import/export, trash and versions, planner,
+settings, attachments, AI error handling and cross-user isolation, plus i18n
+and static checks.
 
-## API
+## Production
 
-See [docs/API.md](docs/API.md).
+```bash
+npm run build      # outputs dist/
+npm --prefix server start
+```
 
-## Moving to React
+When `dist/` exists the Express server serves the built SPA and the API from
+the same origin (cookies just work).
 
-The client can be replaced without touching the server:
+## Structure
 
-1. `POST /api/auth/login` → cookie session, then `GET /api/auth/me`.
-2. `GET /api/notes?view=active` replaces the localStorage list.
-3. Map the local note shape to the API shape (`status`, `reminderAt`,
-   `dueDate` are already supported).
-4. Keep polling `GET /api/notes/counts` for the sidebar badges.
+```
+index.html            Vite entry
+src/
+  main.jsx            React root
+  App.jsx             routes + providers
+  components/         Layout, AuthShell, NoteCard, Markdown
+  lib/                api client, auth, theme, counts, toasts, utils
+  pages/              Notes, NoteView, Editor, Archive, Trash, Dashboard,
+                      Kanban, Planner, Calendar, Assistant, Settings, Profile
+server/
+  app.js              Express app factory
+  routes/             auth, notes (+versions), ai, assistant, planner,
+                      settings, attachments
+  models/             Mongoose schemas
+  scripts/            db:init, db:seed
+  test/               node:test + supertest
+docs/API.md           REST contract
+```
 
-`legacy/js/api.js` is a ready-made fetch wrapper (credentials, timeouts,
-errors) you can copy into the React app or import as a starting point.
+## Features
+
+- Cookie-session auth with signup/login/logout and validation
+- Notes: create/edit/delete, pin, archive, trash/restore/purge, Markdown
+  preview, tags, colours, status, due dates and reminders
+- Version history (last 25 per note) with restore
+- Search, filters (category/colour/tag/pinned) and sorting
+- Kanban board with drag-and-drop status changes
+- Daily planner with carry-over of unfinished tasks
+- Indian calendar with festivals, due dates and reminders
+- Dashboard with live stats and charts
+- AI assistant (DeepSeek via the server) with an offline fallback
+- Attachments up to 1 MB stored with the note
+- Export/import JSON and full backups
+- Dark/light theme, reduced motion, accessible controls
