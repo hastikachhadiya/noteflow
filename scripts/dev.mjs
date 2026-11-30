@@ -18,7 +18,7 @@ const appDir = join(root, 'legacy');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 if (!existsSync(join(serverDir, 'node_modules'))) {
-  console.log('[dev] installing server dependencies…');
+  console.log('[dev] installing server dependencies...');
   const install = spawn(npm, ['install'], { cwd: serverDir, stdio: 'inherit', shell: process.platform === 'win32' });
   await new Promise((ok, fail) => install.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`npm install failed (${code})`)))));
 }
@@ -28,8 +28,8 @@ const children = [
   { name: 'api', proc: spawn(process.execPath, ['index.js'], { cwd: serverDir, env: process.env, stdio: 'inherit' }) },
 ];
 
-console.log('[dev] frontend → http://localhost:3210');
-console.log('[dev] API      → http://localhost:5000/api/health');
+console.log('[dev] frontend -> http://localhost:3210');
+console.log('[dev] API      -> http://localhost:5000/api/health');
 
 let closing = false;
 function shutdown(code = 0) {

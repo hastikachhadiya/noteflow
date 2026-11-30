@@ -47,6 +47,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" defer></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  <link rel="stylesheet" href="css/dropdowns.css">
 </head>
 <body class="flex min-h-screen flex-col text-[var(--nf-ink)] antialiased">
 
@@ -420,7 +421,7 @@
           setTimeout(() => { location.href = 'index.html'; }, 700);
         } catch (err) {
           toast(
-            err.status === 409 ? t('auth.badCredentials')
+            err.status === 409 ? t('auth.emailTaken')
               : err.status === 0 ? t('auth.apiUnreachable')
                 : err.message,
             'error',

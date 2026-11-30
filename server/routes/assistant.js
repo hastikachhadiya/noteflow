@@ -37,8 +37,11 @@ async function handle(req, res) {
     });
     res.json({ content });
   } catch (err) {
+    if (err.code === 'AI_NOT_CONFIGURED') {
+      return res.status(503).json({ error: 'AI is not configured' });
+    }
     console.error('[assistant] AI provider error:', err.message);
-    res.status(502).json({ error: 'AI provider request failed' });
+    return res.status(502).json({ error: 'AI provider request failed' });
   }
 }
 

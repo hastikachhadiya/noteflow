@@ -49,4 +49,6 @@ All AI routes return `502` when the DeepSeek key is missing or the provider fail
 
 ## Health
 
-`GET /api/health` → `{ ok: true }` — used by the frontend to detect the backend.
+`GET /api/health` → `{ ok: true, ai: boolean }` — used by the frontend to detect
+the backend and whether it has a provider key configured (`ai: false` means the
+client should use its offline engine).

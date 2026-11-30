@@ -27,4 +27,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<h1>404 — Not found</h1>');
   }
-}).listen(port, () => console.log(`NoteFlow running → http://localhost:${port}/index.html`));
+}).listen(port, () => console.log(`NoteFlow running -> http://localhost:${port}/index.html`));

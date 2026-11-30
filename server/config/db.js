@@ -27,7 +27,9 @@ export async function connectDB() {
 
   if (!uri) throw new Error('MONGODB_URI is not set (or set USE_MEMORY_DB=true for a throwaway in-memory DB)');
 
-  await mongoose.connect(uri);
+  // Indexes are created explicitly by `npm run db:init`; mongoose must not
+  // race it with auto-generated duplicates.
+  await mongoose.connect(uri, { autoIndex: false });
   console.log('[noteflow-server] MongoDB connected');
   return mongoose.connection;
 }

@@ -24,7 +24,7 @@ const dictionaries = {
     'nav.login': 'Log in',
     'nav.signup': 'Sign up',
     'nav.account': 'Account · UI preview',
-    'footer.text': 'Notes are stored locally in your browser — no account, no cloud.',
+    'footer.text': 'Notes are stored locally in your browser. Accounts and AI use your own server.',
 
     /* Index */
     'index.title': 'Notes',
@@ -172,7 +172,7 @@ const dictionaries = {
     'settings.motionLabel': 'Reduce motion',
     'settings.motionHint': 'Disables animations and transitions across the app.',
     'settings.about': 'About',
-    'settings.aboutBody': 'NoteFlow is a local-first note app: all data lives in your browser via localStorage. No account, no server.',
+    'settings.aboutBody': 'NoteFlow is a local-first note app: notes and planner live in your browser via localStorage. Accounts, the REST API and AI run on your own server.',
     'settings.shortcuts': 'Keyboard shortcuts',
     'settings.shortcutSearch': 'Focus search',
     'settings.shortcutNew': 'New note',
@@ -244,6 +244,7 @@ const dictionaries = {
     'auth.accountCreated': 'Account created — welcome, {name}!',
     'auth.loggedOut': 'You have been logged out.',
     'auth.badCredentials': 'Email or password is incorrect.',
+    'auth.emailTaken': 'An account with this email already exists.',
     'auth.apiUnreachable': 'Cannot reach the API server. Start it with “npm run dev”.',
     'nav.logout': 'Log out',
     'auth.heroTitle': 'Every note, plan and idea — in one calm place.',

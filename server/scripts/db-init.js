@@ -181,6 +181,18 @@ export async function initDb() {
     }
   }
 
+  // Remove duplicates mongoose auto-created before autoIndex was disabled.
+  const redundant = { notes: ['owner_1'], noteversions: ['note_1'], plannertasks: ['owner_1'] };
+  for (const [collection, names] of Object.entries(redundant)) {
+    const present = new Set((await db.collection(collection).indexes()).map((i) => i.name));
+    for (const indexName of names) {
+      if (present.has(indexName)) {
+        await db.collection(collection).dropIndex(indexName);
+        console.log(`  - dropped   ${collection}.${indexName} (duplicate)`);
+      }
+    }
+  }
+
   return db;
 }
 

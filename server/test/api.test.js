@@ -6,6 +6,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET ||= 'test-secret-that-is-long-enough-for-hs256-signing';
+// Make the suite independent of a real key in server/.env.
+process.env.DEEPSEEK_API_KEY = '';
 
 let mem;
 let app;
@@ -38,7 +40,8 @@ describe('health', () => {
   test('GET /api/health returns ok', async () => {
     const res = await request(app).get('/api/health');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { ok: true });
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.ai, false); // no DEEPSEEK_API_KEY in tests
   });
 });
 
@@ -244,22 +247,46 @@ describe('ai + assistant endpoints', () => {
     assert.equal(res.status, 400);
   });
 
-  test('assistant proxy reports a provider failure instead of hanging', async () => {
+  test('assistant proxy reports a missing provider key without hanging', async () => {
     const res = await agent
       .post('/api/assistant/complete')
       .send({ messages: [{ role: 'user', content: 'hello' }] })
       .timeout(10_000);
-    assert.equal(res.status, 502);
-    assert.equal(res.body.error, 'AI provider request failed');
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error, 'AI is not configured');
   });
 
-  test('ai routes surface provider errors as JSON (no hanging request)', async () => {
+  test('ai routes report a missing provider key as JSON', async () => {
     const res = await agent
       .post('/api/ai/improve')
       .send({ content: 'some text' })
       .timeout(10_000);
-    assert.equal(res.status, 500);
-    assert.equal(res.body.error, 'Internal server error');
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error, 'AI is not configured');
+  });
+
+  test('ai routes map provider failures to 502', async () => {
+    const key = process.env.DEEPSEEK_API_KEY;
+    const base = process.env.DEEPSEEK_BASE_URL;
+    process.env.DEEPSEEK_API_KEY = 'test-key';
+    process.env.DEEPSEEK_BASE_URL = 'http://127.0.0.1:9';
+    try {
+      const res = await agent
+        .post('/api/ai/improve')
+        .send({ content: 'some text' })
+        .timeout(10_000);
+      assert.equal(res.status, 502);
+      assert.equal(res.body.error, 'AI provider request failed');
+    } finally {
+      if (key === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = key;
+      if (base === undefined) delete process.env.DEEPSEEK_BASE_URL; else process.env.DEEPSEEK_BASE_URL = base;
+    }
+  });
+
+  test('unknown API routes return JSON 404', async () => {
+    const res = await agent.get('/api/does-not-exist');
+    assert.equal(res.status, 404);
+    assert.match(res.body.error, /Not found/);
   });
 
   test('ai chat validates its body', async () => {

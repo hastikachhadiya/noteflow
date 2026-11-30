@@ -1,0 +1,21 @@
+/* Native <select> popups.
+   Chrome/Edge on Windows paint the option list with the platform default
+   background when the control uses a translucent background, which made the
+   options white-on-white (or light-grey on white) in dark mode. These rules
+   force the popup list to follow the app theme. */
+select option,
+select optgroup {
+  background-color: var(--nf-card-solid, #ffffff);
+  color: var(--nf-ink, #0f172a);
+}
+
+.dark select option,
+.dark select optgroup {
+  background-color: var(--nf-card-solid, #0f1a23);
+  color: var(--nf-ink, #e6edf3);
+}
+
+/* Keep disabled entries readable but clearly muted. */
+select option:disabled {
+  color: var(--nf-ink-soft, #5c6c7d);
+}

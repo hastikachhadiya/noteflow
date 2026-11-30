@@ -143,18 +143,12 @@ function buildNav() {
 }
 
 function accountChip(user) {
-  const first = (user.name || '?').trim().charAt(0).toUpperCase();
   const btn = el('button', {
     type: 'button',
     class: 'nf-btn nf-btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex',
     title: `${user.email} — ${t('nav.logout')}`,
     'aria-label': `${t('nav.account')}: ${user.name} — ${t('nav.logout')}`,
   }, [
-    el('span', {
-      class: 'grid h-6 w-6 place-items-center rounded-full text-[.65rem] font-bold',
-      style: 'background:var(--nf-brand-soft);color:var(--nf-brand)',
-      text: first,
-    }),
     el('span', { text: user.name.split(' ')[0] }),
     el('span', { html: '<i data-lucide="log-out" class="h-4 w-4"></i>' }),
   ]);

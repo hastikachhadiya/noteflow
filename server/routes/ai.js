@@ -84,4 +84,14 @@ router.post('/chat', async (req, res) => {
   res.json({ reply: reply.trim() });
 });
 
+// Any rejection above becomes a JSON error (Express 5 forwards async errors).
+router.use((err, _req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err.code === 'AI_NOT_CONFIGURED') {
+    return res.status(503).json({ error: 'AI is not configured' });
+  }
+  console.error('[ai] provider error:', err.message);
+  return res.status(502).json({ error: 'AI provider request failed' });
+});
+
 export default router;

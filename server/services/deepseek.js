@@ -5,13 +5,22 @@
 
 export const MODEL = process.env.AI_MODEL || 'deepseek-chat';
 
+/** Thrown when no provider key is configured (surfaced as 503, not 500). */
+export class AiNotConfiguredError extends Error {
+  constructor() {
+    super('DEEPSEEK_API_KEY is not set');
+    this.name = 'AiNotConfiguredError';
+    this.code = 'AI_NOT_CONFIGURED';
+  }
+}
+
 function baseUrl() {
   return (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/$/, '');
 }
 
 export async function chat(messages, { json = false, temperature = 0.4 } = {}) {
   const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) throw new Error('DEEPSEEK_API_KEY is not set');
+  if (!apiKey) throw new AiNotConfiguredError();
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60_000);

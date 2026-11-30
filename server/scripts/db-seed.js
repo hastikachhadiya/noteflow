@@ -93,7 +93,7 @@ export async function seedDb() {
 
   const existing = await Note.countDocuments({ owner: user._id });
   if (existing > 0) {
-    console.log(`  = demo user already has ${existing} note(s) — skipping sample data`);
+    console.log(`  = demo user already has ${existing} note(s) - skipping sample data`);
   } else {
     const created = await Note.insertMany(notes.map((n) => ({ ...n, owner: user._id })));
     console.log(`  + inserted ${created.length} notes`);

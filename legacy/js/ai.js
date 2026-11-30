@@ -24,8 +24,8 @@ const DEFAULTS = {
   model: 'deepseek-chat',
 };
 
-const DEFAULT_BACKEND = 'http://localhost:5000';
 let detectedBackend = '';
+let backendAi = null; // null = unknown, true = health says AI is configured
 let detection = null;
 
 function read(key, fallback = '') {
@@ -52,6 +52,7 @@ export function saveAiConfig({ backend = '', key = '', providerBase = '', model 
     localStorage.setItem(LS.model, (model || DEFAULTS.model).trim());
   } catch { /* ignore */ }
   detectedBackend = '';
+  backendAi = null;
   detection = null;
 }
 
@@ -60,13 +61,14 @@ export function clearAiConfig() {
     Object.values(LS).forEach((k) => localStorage.removeItem(k));
   } catch { /* ignore */ }
   detectedBackend = '';
+  backendAi = null;
   detection = null;
 }
 
 /** 'server' | 'direct' | 'local' based on configuration. */
 export function aiMode() {
   const c = aiConfig();
-  if (c.backend) return 'server';
+  if (c.backend) return backendAi === false ? (c.key ? 'direct' : 'local') : 'server';
   if (c.key) return 'direct';
   return 'local';
 }
@@ -82,9 +84,15 @@ export function resolveAiStatus() {
   }
   const base = c.backend.replace(/\/$/, '');
   detection = fetch(`${base}/api/health`)
-    .then((res) => {
-      if (res.ok) { detectedBackend = base; return c.key ? 'direct' : 'server'; }
-      return c.key ? 'direct' : 'local';
+    .then(async (res) => {
+      if (!res.ok) return c.key ? 'direct' : 'local';
+      const data = await res.json().catch(() => ({}));
+      // The server reports whether it has a provider key; without one every
+      // completion would fail with 503, so stay offline instead.
+      backendAi = data?.ai !== false;
+      if (!backendAi) return c.key ? 'direct' : 'local';
+      detectedBackend = base;
+      return c.key ? 'direct' : 'server';
     })
     .catch(() => (c.key ? 'direct' : 'local'));
   return detection;
@@ -95,11 +103,13 @@ export function resolveAiStatus() {
 /* ------------------------------------------------------------------ */
 
 function effectiveBackend() {
+  if (backendAi === false) return '';
   const c = aiConfig();
   return (c.backend || detectedBackend || '').replace(/\/$/, '');
 }
 
 async function viaBackend(messages, { json = false, temperature = 0.4 } = {}) {
+  if (backendAi === false) return null;
   const base = effectiveBackend();
   if (!base) return null;
   try {
@@ -154,6 +164,13 @@ export async function testAiConnection() {
     try {
       const res = await fetch(`${c.backend.replace(/\/$/, '')}/api/health`);
       if (res.ok) {
+        const health = await res.json().catch(() => ({}));
+        if (health?.ai === false) {
+          backendAi = false;
+          return { ok: false, mode: 'server', detail: 'Server reachable, but DEEPSEEK_API_KEY is not set on the server.' };
+        }
+        backendAi = true;
+        detectedBackend = c.backend.replace(/\/$/, '');
         const text = await viaBackend([
           { role: 'system', content: 'Reply with the single word: OK' },
           { role: 'user', content: 'ping' },

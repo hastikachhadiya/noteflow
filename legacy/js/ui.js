@@ -321,7 +321,7 @@ export function renderMarkdown(src = '') {
   };
 
   for (const line of lines) {
-    if (/^```/.test(line.trim())) {
+    if (line.trim().startsWith('```')) {
       if (fence) { out.push('</code></pre>'); fence = false; }
       else { flushPara(); closeList(); out.push('<pre><code>'); fence = true; }
       continue;

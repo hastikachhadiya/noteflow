@@ -30,7 +30,7 @@ export function createApp() {
   app.use(cors({
     origin(origin, callback) {
       if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-      return callback(new Error('Not allowed by CORS'));
+      return callback(Object.assign(new Error('Not allowed by CORS'), { status: 403 }));
     },
     credentials: true,
   }));
@@ -53,10 +53,15 @@ export function createApp() {
   app.use('/api/ai', aiRoutes);
   app.use('/api/assistant', assistantRoutes);
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: Boolean(process.env.DEEPSEEK_API_KEY) }));
+
+  // Unknown routes must return JSON, not Express' HTML error page.
+  app.use((req, res) => {
+    res.status(404).json({ error: `Not found: ${req.method} ${req.originalUrl}` });
+  });
 
   // Central error handler: async route failures become JSON errors instead of
-  // hanging the request (Express 4 does not forward rejected promises).
+  // crashing the request (Express 5 forwards rejected promises).
   app.use((err, _req, res, _next) => {
     if (res.headersSent) return;
     const status = err.status || 500;
