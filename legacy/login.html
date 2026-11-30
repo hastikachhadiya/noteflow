@@ -203,6 +203,7 @@
     import { t, applyI18n } from './js/i18n.js';
     import { icons, toast } from './js/ui.js';
     import { V, attachValidation } from './js/validation.js';
+    import { api, saveSession } from './js/api.js';
 
     const $ = (id) => document.getElementById(id);
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -273,11 +274,21 @@
         const label = $('login-submit-label');
         const original = label.textContent;
         label.textContent = t('auth.loggingIn');
-        await new Promise((resolve) => setTimeout(resolve, 450));
-        label.textContent = original;
-        $('login-status').classList.remove('hidden');
-        toast(t('auth.toastPreview'), 'info');
-        icons();
+        try {
+          const { user } = await api.login({
+            email: $('login-email').value.trim(),
+            password: pw.value,
+          });
+          saveSession(user);
+          $('login-status').classList.remove('hidden');
+          toast(t('auth.welcomeBack', { name: user.name.split(' ')[0] }), 'success');
+          setTimeout(() => { location.href = 'index.html'; }, 600);
+        } catch (err) {
+          toast(err.status === 401 ? t('auth.badCredentials') : (err.status === 0 ? t('auth.apiUnreachable') : err.message), 'error');
+        } finally {
+          label.textContent = original;
+          icons();
+        }
       },
     });
 

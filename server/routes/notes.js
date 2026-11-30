@@ -15,7 +15,9 @@ const noteSchema = z.object({
   pinned: z.boolean().optional(),
   archived: z.boolean().optional(),
   trashed: z.boolean().optional(),
+  status: z.enum(['todo', 'doing', 'done']).optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  reminderAt: z.string().datetime({ offset: true }).nullable().optional(),
 });
 
 const partialSchema = noteSchema.partial();
@@ -90,7 +92,9 @@ router.post('/import', async (req, res) => {
       pinned: Boolean(raw.pinned),
       archived: Boolean(raw.archived),
       trashed: Boolean(raw.trashed),
+      status: ['todo', 'doing', 'done'].includes(raw.status) ? raw.status : 'todo',
       dueDate: typeof raw.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate) ? new Date(raw.dueDate) : null,
+      reminderAt: typeof raw.reminderAt === 'string' && !Number.isNaN(Date.parse(raw.reminderAt)) ? new Date(raw.reminderAt) : null,
     };
   };
   const valid = incoming.map(coerce).filter(Boolean);
@@ -123,6 +127,7 @@ router.post('/', async (req, res) => {
   const data = { ...parsed.data, owner: req.user._id };
   if (data.tags) data.tags = sanitizeTags(data.tags);
   if (data.dueDate) data.dueDate = new Date(data.dueDate);
+  if (data.reminderAt) data.reminderAt = new Date(data.reminderAt);
   const note = await Note.create(data);
   res.status(201).json(note);
 });
@@ -135,6 +140,8 @@ router.patch('/:id', async (req, res) => {
   if (update.tags) update.tags = sanitizeTags(update.tags);
   if (update.dueDate) update.dueDate = new Date(update.dueDate);
   if (update.dueDate === null) update.dueDate = null;
+  if (update.reminderAt) update.reminderAt = new Date(update.reminderAt);
+  if (update.reminderAt === null) update.reminderAt = null;
   const note = await Note.findOneAndUpdate({ _id: req.params.id, owner: req.user._id }, update, { new: true, runValidators: true });
   if (!note) return res.status(404).json({ error: 'Not found' });
   res.json(note);

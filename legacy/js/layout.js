@@ -4,10 +4,11 @@
  * Pages call initLayout('activePage') — no duplicated markup anywhere.
  */
 import { prefs } from './storage.js';
-import { el, icons } from './ui.js';
+import { el, icons, toast } from './ui.js';
 import { t, applyI18n } from './i18n.js';
 import { ensureSeed, counts } from './notes.js';
 import { mountBell } from './notifications.js';
+import { getSession, clearSession } from './api.js';
 
 const LINKS = [
   { id: 'notes', href: 'index.html', icon: 'sticky-note', key: 'nav.notes', count: 'total' },
@@ -117,13 +118,15 @@ function buildNav() {
     setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
   });
 
-  const loginLink = el('a', {
-    href: 'login.html',
-    class: 'nf-btn nf-btn-ghost hidden px-3 py-1.5 text-xs sm:inline-flex',
-  }, [
-    el('span', { html: '<i data-lucide="log-in" class="h-4 w-4"></i>' }),
-    el('span', { text: t('nav.login') }),
-  ]);
+  const loginLink = getSession()
+    ? accountChip(getSession())
+    : el('a', {
+      href: 'login.html',
+      class: 'nf-btn nf-btn-ghost hidden px-3 py-1.5 text-xs sm:inline-flex',
+    }, [
+      el('span', { html: '<i data-lucide="log-in" class="h-4 w-4"></i>' }),
+      el('span', { text: t('nav.login') }),
+    ]);
 
   const bellHost = el('div');
   const actions = el('div', { class: 'flex items-center gap-2' }, [buildClock(), bellHost, loginLink, themeBtn]);
@@ -137,6 +140,32 @@ function buildNav() {
   host.replaceChildren(header);
   menuBtn.addEventListener('click', () => toggleDrawer());
   mountBell(bellHost);
+}
+
+function accountChip(user) {
+  const first = (user.name || '?').trim().charAt(0).toUpperCase();
+  const btn = el('button', {
+    type: 'button',
+    class: 'nf-btn nf-btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex',
+    title: `${user.email} — ${t('nav.logout')}`,
+    'aria-label': `${t('nav.account')}: ${user.name} — ${t('nav.logout')}`,
+  }, [
+    el('span', {
+      class: 'grid h-6 w-6 place-items-center rounded-full text-[.65rem] font-bold',
+      style: 'background:var(--nf-brand-soft);color:var(--nf-brand)',
+      text: first,
+    }),
+    el('span', { text: user.name.split(' ')[0] }),
+    el('span', { html: '<i data-lucide="log-out" class="h-4 w-4"></i>' }),
+  ]);
+  btn.addEventListener('click', signOut);
+  return btn;
+}
+
+async function signOut() {
+  await clearSession();
+  toast(t('auth.loggedOut'), 'info');
+  setTimeout(() => location.reload(), 400);
 }
 
 /* ------------------------------------------------------------------ */
@@ -178,8 +207,25 @@ function buildSidebar(active) {
       class: 'px-2 pb-1 text-[.62rem] font-semibold uppercase tracking-wider text-[var(--nf-ink-soft)]',
       text: t('nav.account'),
     }),
-    authLink('login.html', 'log-in', 'nav.login'),
-    authLink('signup.html', 'user-plus', 'nav.signup'),
+    ...(getSession()
+      ? [
+        el('div', { class: 'px-2 py-1' }, [
+          el('p', { class: 'truncate text-sm font-semibold', text: getSession().name }),
+          el('p', { class: 'truncate text-xs text-[var(--nf-ink-soft)]', text: getSession().email }),
+        ]),
+        (() => {
+          const btn = el('button', { type: 'button', class: 'nf-side-link w-full text-left' }, [
+            el('span', { html: '<i data-lucide="log-out" class="h-4 w-4 shrink-0"></i>' }),
+            el('span', { text: t('nav.logout') }),
+          ]);
+          btn.addEventListener('click', signOut);
+          return btn;
+        })(),
+      ]
+      : [
+        authLink('login.html', 'log-in', 'nav.login'),
+        authLink('signup.html', 'user-plus', 'nav.signup'),
+      ]),
   ]);
 
   const aside = el('aside', {

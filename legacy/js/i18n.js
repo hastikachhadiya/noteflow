@@ -68,6 +68,7 @@ const dictionaries = {
     'action.add': 'Add',
     'action.delete': 'Delete',
     'action.back': 'Back',
+    'action.close': 'Close',
 
     /* Confirm dialogs */
     'confirm.trashTitle': 'Move to trash?',
@@ -239,6 +240,12 @@ const dictionaries = {
     'auth.previewSubmit': 'Looks good — this is where the real request would go.',
     'auth.toastPreview': 'Preview only — authentication is not connected yet.',
     'auth.toastLegal': 'This link is a placeholder in the UI preview.',
+    'auth.welcomeBack': 'Welcome back, {name}!',
+    'auth.accountCreated': 'Account created — welcome, {name}!',
+    'auth.loggedOut': 'You have been logged out.',
+    'auth.badCredentials': 'Email or password is incorrect.',
+    'auth.apiUnreachable': 'Cannot reach the API server. Start it with “npm run dev”.',
+    'nav.logout': 'Log out',
     'auth.heroTitle': 'Every note, plan and idea — in one calm place.',
     'auth.heroBody': 'A local-first workspace that keeps your notes in your browser, with a planner, kanban, calendar and an AI assistant when you want one.',
     'auth.featureNotes': 'Markdown notes with pinning, tags and versions',

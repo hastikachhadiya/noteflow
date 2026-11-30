@@ -1,0 +1,274 @@
+import { before, after, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET ||= 'test-secret-that-is-long-enough-for-hs256-signing';
+
+let mem;
+let app;
+
+const strongPassword = 'Str0ng!pass';
+const user = { name: 'Test User', email: 'test@example.com', password: strongPassword };
+
+before(async () => {
+  mem = await MongoMemoryServer.create();
+  process.env.MONGODB_URI = mem.getUri('noteflow_test');
+  const { connectDB } = await import('../config/db.js');
+  await connectDB();
+  const { createApp } = await import('../app.js');
+  app = createApp();
+});
+
+after(async () => {
+  await mongoose.disconnect();
+  await mem?.stop();
+});
+
+async function signup(overrides = {}) {
+  const agent = request.agent(app);
+  const payload = { ...user, ...overrides };
+  const res = await agent.post('/api/auth/signup').send(payload);
+  return { agent, res };
+}
+
+describe('health', () => {
+  test('GET /api/health returns ok', async () => {
+    const res = await request(app).get('/api/health');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ok: true });
+  });
+});
+
+describe('auth', () => {
+  test('rejects a weak password', async () => {
+    const res = await request(app).post('/api/auth/signup').send({ ...user, password: 'short' });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error, 'Validation failed');
+  });
+
+  test('rejects an invalid name', async () => {
+    const res = await request(app).post('/api/auth/signup').send({ ...user, name: 'X' });
+    assert.equal(res.status, 400);
+  });
+
+  test('signs up, sets an httpOnly cookie and returns the user', async () => {
+    const { res } = await signup();
+    assert.equal(res.status, 201);
+    assert.equal(res.body.user.email, user.email);
+    assert.ok(res.body.user.id);
+    assert.equal(res.body.user.password, undefined);
+    const cookie = res.headers['set-cookie']?.[0] || '';
+    assert.match(cookie, /token=/);
+    assert.match(cookie, /HttpOnly/i);
+  });
+
+  test('rejects a duplicate email', async () => {
+    const res = await request(app).post('/api/auth/signup').send(user);
+    assert.equal(res.status, 409);
+  });
+
+  test('GET /me works with the session cookie and fails without it', async () => {
+    const { agent } = await signup({ email: 'me@example.com' });
+    const me = await agent.get('/api/auth/me');
+    assert.equal(me.status, 200);
+    assert.equal(me.body.user.email, 'me@example.com');
+
+    const anon = await request(app).get('/api/auth/me');
+    assert.equal(anon.status, 401);
+  });
+
+  test('rejects a wrong password', async () => {
+    const res = await request(app).post('/api/auth/login').send({ email: user.email, password: 'Wr0ng!pass' });
+    assert.equal(res.status, 401);
+  });
+
+  test('logs in with valid credentials', async () => {
+    const res = await request(app).post('/api/auth/login').send({ email: user.email, password: strongPassword });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.user.email, user.email);
+  });
+
+  test('logout clears the cookie', async () => {
+    const { agent } = await signup({ email: 'logout@example.com' });
+    assert.equal((await agent.post('/api/auth/logout')).status, 200);
+    assert.equal((await agent.get('/api/auth/me')).status, 401);
+  });
+});
+
+describe('notes', () => {
+  let agent;
+  let noteId;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'notes@example.com' }));
+  });
+
+  test('requires authentication', async () => {
+    assert.equal((await request(app).get('/api/notes')).status, 401);
+    assert.equal((await request(app).post('/api/notes').send({ title: 'abc', content: 'x' })).status, 401);
+  });
+
+  test('rejects invalid payloads', async () => {
+    const res = await agent.post('/api/notes').send({ title: 'ab', content: '' });
+    assert.equal(res.status, 400);
+  });
+
+  test('creates a note', async () => {
+    const res = await agent.post('/api/notes').send({
+      title: 'Buy groceries',
+      content: 'Milk, eggs and bread',
+      category: 'Shopping',
+      tags: ['food', 'weekly'],
+      colour: 'sky',
+      dueDate: '2026-12-01',
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.title, 'Buy groceries');
+    assert.ok(res.body.owner);
+    noteId = res.body._id;
+  });
+
+  test('dedupes tags', async () => {
+    const res = await agent.post('/api/notes').send({
+      title: 'Tag test',
+      content: 'body',
+      tags: ['aa', 'aa', 'bb', 'cc', 'dd'],
+    });
+    assert.equal(res.status, 201);
+    assert.deepEqual(res.body.tags, ['aa', 'bb', 'cc', 'dd']);
+  });
+
+  test('lists active notes', async () => {
+    const res = await agent.get('/api/notes');
+    assert.equal(res.status, 200);
+    assert.ok(res.body.some((n) => n._id === noteId));
+  });
+
+  test('returns counts', async () => {
+    const res = await agent.get('/api/notes/counts');
+    assert.equal(res.status, 200);
+    assert.ok(res.body.total >= 2);
+    assert.equal(typeof res.body.pinned, 'number');
+  });
+
+  test('searches by text', async () => {
+    const res = await agent.get('/api/notes').query({ q: 'groceries' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0]._id, noteId);
+  });
+
+  test('gets a single note', async () => {
+    const res = await agent.get(`/api/notes/${noteId}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body._id, noteId);
+  });
+
+  test('updates a note', async () => {
+    const res = await agent.patch(`/api/notes/${noteId}`).send({ pinned: true, title: 'Buy groceries today' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.pinned, true);
+    assert.equal(res.body.title, 'Buy groceries today');
+  });
+
+  test('filters by pinned', async () => {
+    const res = await agent.get('/api/notes').query({ pin: 'pinned' });
+    assert.equal(res.status, 200);
+    assert.ok(res.body.every((n) => n.pinned));
+  });
+
+  test('soft-deletes, restores and purges', async () => {
+    let res = await agent.delete(`/api/notes/${noteId}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.trashed, true);
+
+    const trash = await agent.get('/api/notes').query({ view: 'trash' });
+    assert.ok(trash.body.some((n) => n._id === noteId));
+
+    res = await agent.post(`/api/notes/${noteId}/restore`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.trashed, false);
+
+    res = await agent.delete(`/api/notes/${noteId}/purge`);
+    assert.equal(res.status, 200);
+    assert.equal((await agent.get(`/api/notes/${noteId}`)).status, 404);
+  });
+
+  test('empties the trash', async () => {
+    const created = await agent.post('/api/notes').send({ title: 'Throw away', content: 'x' });
+    await agent.delete(`/api/notes/${created.body._id}`);
+    const res = await agent.post('/api/notes/empty-trash');
+    assert.equal(res.status, 200);
+    const trash = await agent.get('/api/notes').query({ view: 'trash' });
+    assert.equal(trash.body.length, 0);
+  });
+
+  test('exports and imports (merge + replace)', async () => {
+    const exported = await agent.get('/api/notes/export');
+    assert.equal(exported.status, 200);
+    assert.ok(exported.body.length >= 1);
+
+    const before = exported.body.length;
+    const merged = await agent.post('/api/notes/import').send({ notes: exported.body, mode: 'merge' });
+    assert.equal(merged.status, 200);
+    assert.equal(merged.body.imported, before);
+
+    const replaced = await agent.post('/api/notes/import').send({ notes: [exported.body[0]], mode: 'replace' });
+    assert.equal(replaced.status, 200);
+    assert.equal((await agent.get('/api/notes')).body.length, 1);
+  });
+
+  test('keeps notes isolated between users', async () => {
+    const { agent: other } = await signup({ email: 'other@example.com', name: 'Other User' });
+    const mine = await agent.get('/api/notes');
+    assert.ok(mine.body.length >= 1);
+    const target = mine.body[0]._id;
+    assert.equal((await other.get(`/api/notes/${target}`)).status, 404);
+    assert.equal((await other.patch(`/api/notes/${target}`).send({ pinned: true })).status, 404);
+    assert.equal((await other.delete(`/api/notes/${target}`)).status, 404);
+  });
+});
+
+describe('ai + assistant endpoints', () => {
+  let agent;
+
+  before(async () => {
+    ({ agent } = await signup({ email: 'ai@example.com' }));
+  });
+
+  test('rejects malformed assistant payloads', async () => {
+    const res = await agent.post('/api/assistant/complete').send({ messages: [] });
+    assert.equal(res.status, 400);
+  });
+
+  test('assistant proxy reports a provider failure instead of hanging', async () => {
+    const res = await agent
+      .post('/api/assistant/complete')
+      .send({ messages: [{ role: 'user', content: 'hello' }] })
+      .timeout(10_000);
+    assert.equal(res.status, 502);
+    assert.equal(res.body.error, 'AI provider request failed');
+  });
+
+  test('ai routes surface provider errors as JSON (no hanging request)', async () => {
+    const res = await agent
+      .post('/api/ai/improve')
+      .send({ content: 'some text' })
+      .timeout(10_000);
+    assert.equal(res.status, 500);
+    assert.equal(res.body.error, 'Internal server error');
+  });
+
+  test('ai chat validates its body', async () => {
+    const res = await agent.post('/api/ai/chat').send({ messages: 'nope' });
+    assert.equal(res.status, 400);
+  });
+
+  test('ai note routes 404 for a missing note', async () => {
+    const res = await agent.post('/api/ai/summarize').send({ noteId: new mongoose.Types.ObjectId().toString() });
+    assert.equal(res.status, 404);
+  });
+});

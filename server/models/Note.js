@@ -11,7 +11,9 @@ const schema = new mongoose.Schema(
     pinned: { type: Boolean, default: false },
     archived: { type: Boolean, default: false },
     trashed: { type: Boolean, default: false },
+    status: { type: String, enum: ['todo', 'doing', 'done'], default: 'todo' },
     dueDate: { type: Date, default: null },
+    reminderAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
