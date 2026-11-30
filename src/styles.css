@@ -1,4 +1,8 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+
+/* Tailwind scans only the app sources (avoid crawling node_modules). */
+@source "./**/*.{js,jsx}";
+@source "../index.html";
 
 @layer base {
   :root {
