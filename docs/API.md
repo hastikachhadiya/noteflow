@@ -11,6 +11,7 @@ Base URL: `http://localhost:5000` (configurable with `CLIENT_ORIGIN` / `PORT`).
 | POST | `/api/auth/login` | `{ email, password }` | `200 { user }` + cookie |
 | POST | `/api/auth/logout` | – | `200 { ok: true }` |
 | GET | `/api/auth/me` | – | `200 { user }` / `401` |
+| GET | `/api/auth/session` | – | `200 { user }` or `{ user: null }` (bootstrap) |
 
 Password policy: min 8 chars, upper + lower + digit + symbol.
 Name: 2–50 letters/spaces. Login and signup are rate-limited (30 / 15 min / IP).

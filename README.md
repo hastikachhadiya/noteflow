@@ -41,8 +41,7 @@ npm test
 ```
 
 Covers auth, notes CRUD/search/import/export, trash and versions, planner,
-settings, attachments, AI error handling and cross-user isolation, plus i18n
-and static checks.
+settings, attachments, AI error handling and cross-user isolation.
 
 ## Production
 
