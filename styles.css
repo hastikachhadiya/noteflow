@@ -190,10 +190,12 @@
   }
 
   .nf-grad-text {
-    background: linear-gradient(120deg, var(--nf-ink), color-mix(in srgb, var(--nf-brand) 70%, var(--nf-ink)));
+    background: linear-gradient(120deg, var(--nf-ink), color-mix(in srgb, var(--nf-brand) 70%, var(--nf-ink)), var(--nf-ink));
+    background-size: 300% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    animation: rb-gradient 10s linear infinite;
   }
 
   .nf-hero {
@@ -223,6 +225,111 @@
 
   .nf-toast-in { animation: nf-toast-in .2s ease both; }
   @keyframes nf-toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+  /* ---------------------------------------------------------------- */
+  /* ReactBits-style effects                                           */
+  /* ---------------------------------------------------------------- */
+
+  .rb-spotlight {
+    position: relative;
+    isolation: isolate;
+    --rb-x: 50%;
+    --rb-y: 50%;
+    --rb-color: rgba(16, 185, 129, .22);
+    --rb-border: rgba(16, 185, 129, .75);
+    --rb-size: 260px;
+  }
+  .rb-spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(var(--rb-size) circle at var(--rb-x) var(--rb-y), var(--rb-color), transparent 70%);
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .rb-spotlight:hover::before,
+  .rb-spotlight:focus-within::before { opacity: 1; }
+  .rb-spotlight::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: radial-gradient(calc(var(--rb-size) * .8) circle at var(--rb-x) var(--rb-y), var(--rb-border), transparent 70%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .rb-spotlight:hover::after,
+  .rb-spotlight:focus-within::after { opacity: .9; }
+
+  .rb-gradient-text {
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: rb-gradient 7s linear infinite;
+  }
+  @keyframes rb-gradient {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+
+  .rb-shiny {
+    display: inline-block;
+    background: linear-gradient(110deg, var(--nf-ink) 35%, rgba(255, 255, 255, .95) 50%, var(--nf-ink) 65%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: rb-shine 4s linear infinite;
+  }
+  @keyframes rb-shine {
+    0% { background-position: 120% 0; }
+    100% { background-position: -120% 0; }
+  }
+  .rb-shiny--static { animation: none; }
+
+  .rb-aurora {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .rb-aurora__blob {
+    position: absolute;
+    width: 46%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: .45;
+  }
+  .dark .rb-aurora__blob { mix-blend-mode: screen; opacity: .55; }
+  .rb-aurora__blob--1 { background: radial-gradient(circle, #10b981, transparent 65%); top: -18%; left: -6%; animation: rb-float-1 18s ease-in-out infinite; }
+  .rb-aurora__blob--2 { background: radial-gradient(circle, #0ea5e9, transparent 65%); bottom: -22%; right: -8%; animation: rb-float-2 22s ease-in-out infinite; }
+  .rb-aurora__blob--3 { background: radial-gradient(circle, #8b5cf6, transparent 65%); top: 35%; left: 45%; width: 36%; animation: rb-float-3 26s ease-in-out infinite; }
+  @keyframes rb-float-1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8%, 12%) scale(1.12); } }
+  @keyframes rb-float-2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-10%, -8%) scale(1.08); } }
+  @keyframes rb-float-3 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-12%, 10%) scale(.92); } }
+
+  .nf-btn-primary { position: relative; overflow: hidden; }
+  .nf-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%);
+    transform: translateX(-130%);
+    transition: transform .6s ease;
+  }
+  .nf-btn-primary:hover::after { transform: translateX(130%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

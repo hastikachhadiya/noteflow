@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Archive, Pencil, Pin, PinOff, Trash2 } from '../lib/icons';
 import { fmtDate, isOverdue, noteId, NOTE_COLOUR_STYLE, timeAgo } from '../lib/utils';
+import SpotlightCard from './reactbits/SpotlightCard';
 
 const plain = (text = '') => text
   .replace(/```[\s\S]*?```/g, ' ')
@@ -14,7 +15,7 @@ export default function NoteCard({ note, onPin, onArchive, onTrash, showStatus =
   const excerpt = plain(note.content).slice(0, 150);
 
   return (
-    <article className="nf-card nf-card-hover group relative flex flex-col gap-3 p-4" style={NOTE_COLOUR_STYLE(note)}>
+    <SpotlightCard as="article" className="nf-card nf-card-hover group relative flex flex-col gap-3 p-4" style={NOTE_COLOUR_STYLE(note)}>
       <Link to={`/notes/${id}`} className="absolute inset-0 z-0 rounded-2xl" aria-label={`Open ${note.title}`} />
 
       <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2">
@@ -58,7 +59,7 @@ export default function NoteCard({ note, onPin, onArchive, onTrash, showStatus =
           </button>
         )}
       </div>
-    </article>
+    </SpotlightCard>
   );
 }
 

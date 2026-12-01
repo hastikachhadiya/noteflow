@@ -4,6 +4,8 @@ import { AlertTriangle, Bell, CheckCircle2, FileText, Loader2 } from '../lib/ico
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';
 import { Spinner } from '../lib/ui';
+import CountUp from '../components/reactbits/CountUp';
+import SpotlightCard from '../components/reactbits/SpotlightCard';
 import { CATEGORIES, fmtDate, isOverdue, noteId, ymd } from '../lib/utils';
 
 const STATS = [
@@ -69,25 +71,25 @@ export default function Dashboard() {
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {STATS.map(({ key, label, icon: Icon, danger }) => (
-          <div key={key} className="nf-card nf-stat p-4">
+          <SpotlightCard key={key} className="nf-card nf-stat p-4">
             <div className="flex items-center justify-between">
-              <span className="nf-grad-text text-3xl font-bold">{stats[key]}</span>
+              <CountUp end={stats[key]} className="nf-grad-text text-3xl font-bold" />
               <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: danger && stats[key] ? 'rgba(225,29,72,.12)' : 'var(--nf-brand-soft)' }}>
                 <Icon size={16} style={{ color: danger && stats[key] ? 'var(--nf-danger)' : 'var(--nf-brand)' }} />
               </span>
             </div>
             <p className="mt-1 text-xs text-[var(--nf-ink-soft)]">{label}</p>
-          </div>
+          </SpotlightCard>
         ))}
-        <div className="nf-card nf-stat p-4">
+        <SpotlightCard className="nf-card nf-stat p-4">
           <div className="flex items-center justify-between">
-            <span className="nf-grad-text text-3xl font-bold">{counts.archived}</span>
+            <CountUp end={counts.archived} className="nf-grad-text text-3xl font-bold" />
             <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'var(--nf-brand-soft)' }}>
               <FileText size={16} style={{ color: 'var(--nf-brand)' }} />
             </span>
           </div>
           <p className="mt-1 text-xs text-[var(--nf-ink-soft)]">Archived</p>
-        </div>
+        </SpotlightCard>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-3">

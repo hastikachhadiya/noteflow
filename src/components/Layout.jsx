@@ -9,6 +9,7 @@ import { useCounts } from '../lib/data';
 import { useTheme } from '../lib/theme';
 import { api } from '../lib/api';
 import { fmtDateTime, noteId } from '../lib/utils';
+import ShinyText from './reactbits/ShinyText';
 
 const LINKS = [
   { to: '/', label: 'Notes', icon: StickyNote, count: 'total', end: true },
@@ -47,7 +48,7 @@ function Brand() {
       <span className="grid h-8 w-8 place-items-center rounded-xl" style={{ background: 'linear-gradient(135deg, #34d399, #059669)', color: '#052e22', boxShadow: '0 10px 24px -14px rgba(16,185,129,.9)' }}>
         <StickyNote size={18} />
       </span>
-      <span className="text-lg">NoteFlow</span>
+      <span className="text-lg"><ShinyText>NoteFlow</ShinyText></span>
     </Link>
   );
 }
