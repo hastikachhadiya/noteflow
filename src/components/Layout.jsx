@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   Archive, Bell, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, Moon, Plus, Settings,
   Sparkles, SquareKanban, StickyNote, Sun, Trash2, UserRound, X,
-} from 'lucide-react';
+} from '../lib/icons';
 import { useAuth } from '../lib/auth';
 import { useCounts } from '../lib/data';
 import { useTheme } from '../lib/theme';

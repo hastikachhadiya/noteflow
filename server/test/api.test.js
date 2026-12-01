@@ -83,6 +83,17 @@ describe('auth', () => {
     assert.equal(anon.status, 401);
   });
 
+  test('GET /session always returns 200 (null when anonymous)', async () => {
+    const anon = await request(app).get('/api/auth/session');
+    assert.equal(anon.status, 200);
+    assert.equal(anon.body.user, null);
+
+    const { agent } = await signup({ email: 'session@example.com' });
+    const authed = await agent.get('/api/auth/session');
+    assert.equal(authed.status, 200);
+    assert.equal(authed.body.user.email, 'session@example.com');
+  });
+
   test('rejects a wrong password', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: user.email, password: 'Wr0ng!pass' });
     assert.equal(res.status, 401);

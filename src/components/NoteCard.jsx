@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Archive, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Archive, Pencil, Pin, PinOff, Trash2 } from '../lib/icons';
 import { fmtDate, isOverdue, noteId, NOTE_COLOUR_STYLE, timeAgo } from '../lib/utils';
 
 const plain = (text = '') => text
@@ -42,7 +42,7 @@ export default function NoteCard({ note, onPin, onArchive, onTrash, showStatus =
         <span className="ml-auto text-xs text-[var(--nf-ink-soft)]">{timeAgo(note.updatedAt)}</span>
       </div>
 
-      <div className="relative z-10 flex items-center justify-end gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      <div className="nf-actions relative z-10 flex items-center justify-end gap-0.5">
         <button type="button" className="nf-icon-btn" aria-label={note.pinned ? 'Unpin note' : 'Pin note'} onClick={() => onPin?.(note)}>
           {note.pinned ? <PinOff size={16} /> : <Pin size={16} />}
         </button>

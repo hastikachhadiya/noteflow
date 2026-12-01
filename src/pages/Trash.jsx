@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { RotateCcw, Trash2 } from '../lib/icons';
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';
 import { useConfirm, useToast, EmptyState, Spinner } from '../lib/ui';

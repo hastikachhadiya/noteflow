@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from '../lib/icons';
 import AuthShell from '../components/AuthShell';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/ui';

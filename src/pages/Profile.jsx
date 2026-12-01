@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Upload } from '../lib/icons';
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';
 import { useConfirm, useToast } from '../lib/ui';

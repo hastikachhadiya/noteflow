@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from '../lib/icons';
 import { api } from '../lib/api';
 import { useToast, Spinner } from '../lib/ui';
 import { cn, fmtDate, todayYmd, ymd } from '../lib/utils';

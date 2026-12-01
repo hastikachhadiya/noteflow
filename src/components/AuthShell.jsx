@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Moon, Sparkles, StickyNote, Sun } from 'lucide-react';
+import { Moon, Sparkles, StickyNote, Sun } from '../lib/icons';
 import { useTheme } from '../lib/theme';
 
 export default function AuthShell({ title, subtitle, children, footer }) {

@@ -62,4 +62,19 @@ router.get('/me', async (req, res) => {
   }
 });
 
+// Bootstrap endpoint: always 200, returns { user: null } when anonymous.
+// Avoids noisy 401s in the client console on the login screen.
+router.get('/session', async (req, res) => {
+  const token = req.cookies?.token;
+  if (!token) return res.json({ user: null });
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(payload.id).select('-password');
+    if (!user) return res.json({ user: null });
+    return res.json({ user: { id: user._id, name: user.name, email: user.email } });
+  } catch {
+    return res.json({ user: null });
+  }
+});
+
 export default router;

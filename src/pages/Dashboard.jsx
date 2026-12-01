@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CheckCircle2, FileText, Loader2 } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, FileText, Loader2 } from '../lib/icons';
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';
 import { Spinner } from '../lib/ui';

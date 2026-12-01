@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, History, Paperclip, Save, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Download, History, Paperclip, Save, Trash2, Upload } from '../lib/icons';
 import Markdown from '../components/Markdown';
 import { api, fileToBase64 } from '../lib/api';
 import { useToast, useConfirm, Spinner, Modal } from '../lib/ui';

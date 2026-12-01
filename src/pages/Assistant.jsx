@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Sparkles } from 'lucide-react';
+import { Send, Sparkles } from '../lib/icons';
 import { api } from '../lib/api';
 import { offlineReply } from '../lib/offline-ai';
 import { useToast, Spinner } from '../lib/ui';

@@ -9,8 +9,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let alive = true;
-    api.me()
-      .then((data) => { if (alive) setUser(data.user); })
+    api.session()
+      .then((data) => { if (alive) setUser(data.user || null); })
       .catch(() => { if (alive) setUser(null); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, StickyNote } from 'lucide-react';
+import { Plus, Search, StickyNote } from '../lib/icons';
 import NoteCard from '../components/NoteCard';
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, Download, History, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Download, History, Pencil, Pin, PinOff, Trash2 } from '../lib/icons';
 import Markdown from '../components/Markdown';
 import { api } from '../lib/api';
 import { useCounts } from '../lib/data';

@@ -46,6 +46,7 @@ export const api = {
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request('/api/auth/me', { timeout: 6000 }),
+  session: () => request('/api/auth/session', { timeout: 6000 }),
 
   notes: {
     list: (query = {}) => request(`/api/notes${qs(query)}`),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, RotateCcw, Save } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Save } from '../lib/icons';
 import { api } from '../lib/api';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
