@@ -8,9 +8,10 @@ import mongoose from 'mongoose';
  *                                       app runs with zero setup (dev only)
  */
 export async function connectDB() {
-  let uri = process.env.MONGODB_URI;
+  const useMemory = process.env.USE_MEMORY_DB === 'true';
+  let uri = useMemory ? null : process.env.MONGODB_URI;
 
-  if (!uri && process.env.USE_MEMORY_DB === 'true') {
+  if (!uri && useMemory) {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     const mem = await MongoMemoryServer.create();
     uri = mem.getUri('noteflow');
