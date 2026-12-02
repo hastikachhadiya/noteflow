@@ -73,10 +73,7 @@ const notes = [
   },
 ];
 
-export async function seedDb() {
-  const conn = await connectDB();
-  const db = conn.db;
-
+export async function seedData(db) {
   let user = await User.findOne({ email: DEMO.email });
   if (!user) {
     user = await User.create(DEMO);
@@ -121,6 +118,12 @@ export async function seedDb() {
   }
 
   return { db, user };
+}
+
+/** Standalone entry: connect, then seed. */
+export async function seedDb() {
+  const conn = await connectDB();
+  return seedData(conn.db);
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
